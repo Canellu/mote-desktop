@@ -50,8 +50,8 @@ Do not mix store/persistence work with animation or CSS polish in one task.
 The working tree already contains substantial unrelated and unreleased changes.
 Read `git status --short` and relevant diffs before editing. Preserve them. Do not
 reset, clean, stash, regenerate unrelated files, or commit everything together.
-Line numbers in this plan are orientation only: locate current symbols with
-`graft` before opening source. Current source wins over stale documentation.
+Line numbers in this plan are approximate. Use `rg` to locate symbols in the
+current source.
 
 ## 2. Fixed product decisions
 
@@ -390,8 +390,8 @@ otherwise add explicit Move up/Move down controls with boundary disabling.
 
 ### Phase 0 — baseline and inventory (read-only)
 
-Read AGENTS, this plan, relevant existing diffs and the Graft nodes for the files
-in section 3. Record current typecheck and targeted test results. Confirm the
+Read AGENTS, this plan, relevant existing diffs, and the relevant source in
+section 3. Record current typecheck and targeted test results. Confirm the
 current field inventory, including restore, scene, app exceptions, calendar
 filters/timing, and phone actions. Record existing failures separately.
 
@@ -464,7 +464,7 @@ UI paths once all new flows pass. Update relevant plan status notes accurately.
 Do not modify core runtime or IPC behavior in this phase.
 
 Gate: validation matrix below complete, production build passes or pre-existing
-blockers are explicitly identified. Refresh Graft after the code refactor.
+blockers are explicitly identified.
 
 ## 10. Verification matrix
 
@@ -516,8 +516,8 @@ run its required detector after UI work, not during this planning task.
 
 > Read AGENTS.md and docs/automations-ux-implementation-plan.md. Implement Phase N
 > only, including its acceptance gate. First inspect current git status and relevant
-> diffs; preserve unrelated work. Use Graft before searching source. Follow the
-> fixed decisions, existing data contracts, and draft/persistence rules in the plan.
+> diffs; preserve unrelated work. Follow the fixed decisions, existing data
+> contracts, and draft/persistence rules in the plan.
 > Do not expand scope, introduce new dependencies, rewrite the automation runtime,
 > or combine state work with UI polish. Run the checks appropriate to this phase.
 > Report changed files, checks performed, and the exact remaining blockers. Do not
