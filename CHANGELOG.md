@@ -5,6 +5,24 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ## Unreleased
 
+## [0.13.0] - 2026-11-23
+
+### Highlights
+
+- **Quick-control fly-in from the taskbar.** Pin Mote's icon to the Windows
+  notification area (drag it out of the hidden icons menu) and single-click it
+  to slide open a quick-control panel from the right edge of the screen. Toggle
+  all lights or individual rooms and zones, adjust brightness, and trigger or
+  play widget-style scenes without opening the full window.
+- **Customize the fly-in panel.** Click the settings icon in the fly-in header
+  to drag and reorder rooms and zones, hide spaces you don't need, toggle
+  brightness sliders, and choose whether each room's scenes expand on click,
+  stay always visible, or stay hidden.
+- **Keep the classic tray behavior when hidden.** When Mote's icon stays inside
+  the "Show hidden icons" menu, clicking it still opens the main window as
+  before. Double-clicking or using the Open button in the fly-in also opens
+  the full app.
+
 ## [0.12.3] - 2026-11-14
 
 ### Fixes
