@@ -40,18 +40,78 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         .on_tray_icon_event(|tray, event| match event {
             tauri::tray::TrayIconEvent::Click {
                 button: tauri::tray::MouseButton::Left,
+                button_state: tauri::tray::MouseButtonState::Up,
+                position,
                 ..
+            } => {
+                let x = position.x.round() as i32;
+                let y = position.y.round() as i32;
+                if is_click_on_taskbar(x, y) {
+                    crate::tray_panel::toggle_at(tray.app_handle(), x, y);
+                } else {
+                    let _ = commands::app_settings::show_main_window(tray.app_handle());
+                }
             }
-            | tauri::tray::TrayIconEvent::DoubleClick {
+            tauri::tray::TrayIconEvent::DoubleClick {
                 button: tauri::tray::MouseButton::Left,
                 ..
             } => {
+                crate::tray_panel::hide_immediately(tray.app_handle());
                 let _ = commands::app_settings::show_main_window(tray.app_handle());
             }
             _ => {}
         })
         .build(app)?;
     Ok(())
+}
+
+/// Returns true when the tray click happened on the taskbar itself (icon is
+/// pinned in the notification area) rather than inside the "Show hidden icons"
+/// overflow flyout above the taskbar.
+#[cfg(target_os = "windows")]
+fn is_click_on_taskbar(x: i32, y: i32) -> bool {
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect};
+
+    let class_name: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
+    let hwnd = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
+    if !hwnd.is_null() {
+        let mut rect = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        if unsafe { GetWindowRect(hwnd, &mut rect) } != 0
+            && x >= rect.left
+            && x < rect.right
+            && y >= rect.top
+            && y < rect.bottom
+        {
+            return true;
+        }
+    }
+
+    let hmon = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+    if !hmon.is_null() {
+        let mut info: MONITORINFO = unsafe { std::mem::zeroed() };
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if unsafe { GetMonitorInfoW(hmon, &mut info) } != 0 {
+            let w = info.rcWork;
+            let in_work = x >= w.left && x < w.right && y >= w.top && y < w.bottom;
+            return !in_work;
+        }
+    }
+
+    false
+}
+
+#[cfg(not(target_os = "windows"))]
+fn is_click_on_taskbar(_x: i32, _y: i32) -> bool {
+    false
 }
 
 fn phase_name(phase: Option<Phase>) -> &'static str {

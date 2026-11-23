@@ -7,6 +7,7 @@ mod session_end;
 #[cfg(target_os = "windows")]
 mod session_events;
 mod tray;
+mod tray_panel;
 
 use tauri::Manager;
 
@@ -41,6 +42,7 @@ pub fn run() {
         .manage(services::automations::presence::PresenceService::default())
         .manage(services::automations::calendar::CalendarService::default())
         .manage(commands::events::EventStreamState::default())
+        .manage(tray_panel::TrayPanelState::default())
         .manage(commands::home_map::HomeMapStorageState::default())
         .manage(services::entertainment::engine::HostSyncEngine::default())
         .manage(
@@ -192,6 +194,9 @@ pub fn run() {
             commands::widget::get_widget_placement,
             commands::widget::set_widget_position,
             commands::widget::reset_widget_position,
+            tray_panel::tray_panel_ready,
+            tray_panel::hide_tray_panel,
+            tray_panel::open_main_from_tray_panel,
         ])
         .setup(|app| {
             // The trial is local, so it is known before the Store answers. Load it
@@ -215,7 +220,10 @@ pub fn run() {
             services::automations::calendar::start(app.handle());
 
             #[cfg(desktop)]
-            tray::build(app.handle())?;
+            {
+                tray::build(app.handle())?;
+                tray_panel::prewarm(app.handle());
+            }
 
             if let Some(window) = app.get_webview_window("main") {
                 let app_handle = app.handle().clone();

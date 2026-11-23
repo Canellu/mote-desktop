@@ -10,6 +10,7 @@ import { StoreUpdateProvider } from "./features/updates/StoreUpdateContext";
 import { WhatsNew } from "./features/whats-new/WhatsNew";
 import { HueProvider } from "./context/HueContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { TrayPanelScreen } from "./features/tray-panel/TrayPanelScreen";
 import { WidgetScreen } from "./features/widget-screen/WidgetScreen";
 import { WidgetErrorScreen } from "./features/widget-screen/components/WidgetErrorScreen";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -21,6 +22,7 @@ import { initializeUiScale } from "./stores/UiScaleStore";
 
 const searchParams = new URLSearchParams(window.location.search);
 const isWidgetUrl = searchParams.get("window") === "widget";
+const isTrayPanelUrl = searchParams.get("window") === "tray-panel";
 
 const currentWindowLabel = (() => {
   try {
@@ -31,18 +33,23 @@ const currentWindowLabel = (() => {
   }
 })();
 
+const isTrayPanelWindow = isTrayPanelUrl || currentWindowLabel === "tray-panel";
+
 const widgetId =
   searchParams.get("widgetId") ??
   (currentWindowLabel.startsWith("widget-")
     ? currentWindowLabel.slice("widget-".length)
     : undefined);
 
-const isWidgetWindow = isWidgetUrl || Boolean(widgetId);
+const isWidgetWindow = !isTrayPanelWindow && (isWidgetUrl || Boolean(widgetId));
 
-if (!isWidgetWindow) {
+if (!isWidgetWindow && !isTrayPanelWindow) {
   void initializeShortcuts();
   initializeUiScale();
   initializeUiDensity();
+}
+if (isTrayPanelWindow) {
+  document.documentElement.dataset.window = "tray-panel";
 }
 // Widgets show times and readings too, so every window fills in defaults.
 void initializeFormatPreferences();
@@ -63,7 +70,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
             : undefined
         }
       >
-        {isWidgetWindow ? (
+        {isTrayPanelWindow ? (
+          <TrayPanelScreen />
+        ) : isWidgetWindow ? (
           // Widgets read entitlements too, to leave Pro controls out on Free.
           <EntitlementProvider>
             <WidgetScreen widgetId={widgetId ?? "main"} />

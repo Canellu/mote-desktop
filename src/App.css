@@ -382,13 +382,16 @@
     @apply bg-background text-foreground select-none;
   }
   html[data-window="widget"],
-  html[data-window="widget"] body {
+  html[data-window="widget"] body,
+  html[data-window="tray-panel"],
+  html[data-window="tray-panel"] body {
     background: transparent;
     height: 100vh;
     overflow: hidden;
     width: 100vw;
   }
-  html[data-window="widget"] #root {
+  html[data-window="widget"] #root,
+  html[data-window="tray-panel"] #root {
     height: 100vh;
     width: 100vw;
   }

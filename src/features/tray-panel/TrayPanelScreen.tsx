@@ -1,0 +1,883 @@
+import appLogo from "@/assets/app-logo.png";
+import { PacedSlider } from "@/components/PacedSlider";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { getRoomZoneIcon } from "@/features/home-screen/components/room-zone-icons";
+import { roomZoneTileColor } from "@/features/space-screen/utils/color-state";
+import {
+  SceneCardRail,
+  SceneRailItem,
+  WidgetSceneCard,
+} from "@/features/widget-screen/components/SceneCardRail";
+import {
+  activeTileTheme,
+  TILE_BRIGHTNESS_SLIDER_CLASS,
+  TILE_INTERACTION_TRANSITION_CLASS,
+  TILE_POWER_SWITCH_CLASS,
+} from "@/lib/tile-theme";
+import { UI_EASE_MS } from "@/lib/transitions";
+import { cn } from "@/lib/utils";
+import {
+  EntertainmentStoreEffects,
+  useEntertainmentStore,
+} from "@/stores/EntertainmentStore";
+import {
+  HueResourcesStoreEffects,
+  useHueResourcesStore,
+} from "@/stores/HueResourcesStore";
+import type { HueLight, HueRoomZone, HueScene } from "@/types/hue";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import {
+  Check,
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Loader2,
+  Power,
+  RotateCcw,
+  Settings,
+  SlidersHorizontal,
+  WifiOff,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import {
+  EMPTY_TRAY_PANEL_CONFIG,
+  getSpacePreference,
+  loadTrayPanelConfig,
+  resolveOrderedSpaces,
+  saveTrayPanelConfig,
+  type TrayPanelConfig,
+  type TraySceneDisplayMode,
+  type TraySpacePreference,
+} from "./trayPanelConfig";
+
+const TRAY_PANEL_VISIBILITY_EVENT = "tray-panel-visibility";
+
+const FLY_IN_TRANSITION = {
+  duration: 0.22,
+  ease: [0.1, 0.9, 0.2, 1] as const,
+};
+
+const FLY_OUT_TRANSITION = {
+  duration: 0.16,
+  ease: [0.6, 0, 0.8, 0.2] as const,
+};
+
+const SCENES_TRANSITION = {
+  duration: 0.2,
+  ease: [0.1, 0.9, 0.2, 1] as const,
+};
+
+interface QuickSpaceCardProps {
+  roomZone: HueRoomZone;
+  members: HueLight[];
+  scenes: HueScene[];
+  syncedLightIds: Set<string>;
+  hueEventRevision: number;
+  preference: TraySpacePreference;
+  expanded: boolean;
+  onToggleScenes: () => void;
+  onTogglePower: (nextOn: boolean) => void;
+  onBrightness: (pct: number, phase: "live" | "final") => void;
+  onActivateScene: (scene: HueScene) => void;
+  onToggleScenePlay: (scene: HueScene) => void;
+}
+
+const QuickSpaceCard = ({
+  roomZone,
+  members,
+  scenes,
+  syncedLightIds,
+  hueEventRevision,
+  preference,
+  expanded,
+  onToggleScenes,
+  onTogglePower,
+  onBrightness,
+  onActivateScene,
+  onToggleScenePlay,
+}: QuickSpaceCardProps) => {
+  const Icon = getRoomZoneIcon(roomZone.class);
+  const syncedCount = members.filter((l) => syncedLightIds.has(l.id)).length;
+  const fullSync = members.length > 0 && syncedCount === members.length;
+  const partialSync = syncedCount > 0 && !fullSync;
+  const controllable = members.filter((l) => !syncedLightIds.has(l.id));
+  const onControllable = controllable.filter((l) => l.isOn);
+
+  const isOn = partialSync ? onControllable.length > 0 : roomZone.anyOn;
+  const brightness = partialSync
+    ? onControllable.length > 0
+      ? onControllable.reduce((sum, l) => sum + (l.brightness ?? 0), 0) /
+        onControllable.length
+      : 0
+    : roomZone.brightness;
+
+  const tile = fullSync
+    ? { background: null, glow: null }
+    : roomZoneTileColor(partialSync ? controllable : members);
+  const lit = isOn && tile.background != null;
+  const hasDimmable = members.some((l) => l.brightness != null);
+  const pct = brightness ?? 0;
+
+  const scenesAvailable = scenes.length > 0 && !fullSync;
+  const showExpandButton =
+    scenesAvailable && preference.scenesMode === "expandable";
+  const showScenesTray =
+    scenesAvailable &&
+    (preference.scenesMode === "always" ||
+      (preference.scenesMode === "expandable" && expanded));
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-card/85 shadow-xs">
+      <div
+        className={cn(
+          "flex flex-col gap-2.5 px-3 py-2.5",
+          TILE_INTERACTION_TRANSITION_CLASS,
+        )}
+        style={
+          lit && tile.background
+            ? ({
+                "--tile-ease": `${UI_EASE_MS.tileBackground}ms`,
+                ...activeTileTheme(
+                  tile.background,
+                  tile.glow ?? tile.background,
+                  brightness ?? undefined,
+                ),
+              } as CSSProperties)
+            : undefined
+        }
+      >
+        <div className="flex items-center gap-2.5">
+          <span
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-lg",
+              lit
+                ? "bg-foreground/10 text-foreground"
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            <Icon className="size-4" />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium leading-tight text-foreground">
+              {roomZone.name}
+            </p>
+            <p
+              className={cn(
+                "truncate text-[11px] leading-tight",
+                lit ? "text-foreground/75" : "text-muted-foreground",
+              )}
+            >
+              {fullSync
+                ? "Synced"
+                : isOn
+                  ? hasDimmable
+                    ? `${Math.round(pct)}%`
+                    : "On"
+                  : "Off"}
+            </p>
+          </div>
+
+          {showExpandButton && (
+            <button
+              type="button"
+              onClick={onToggleScenes}
+              aria-expanded={expanded}
+              aria-label={`Toggle scenes for ${roomZone.name}`}
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
+                lit
+                  ? "text-foreground/75 hover:bg-foreground/10 hover:text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <ChevronDown
+                className={cn(
+                  "size-4 transition-transform duration-200",
+                  expanded && "rotate-180",
+                )}
+              />
+            </button>
+          )}
+
+          <Switch
+            checked={isOn}
+            disabled={fullSync || roomZone.lightCount === 0}
+            onCheckedChange={onTogglePower}
+            aria-label={`Toggle ${roomZone.name}`}
+            className={TILE_POWER_SWITCH_CLASS}
+          />
+        </div>
+
+        {preference.showBrightness && hasDimmable && !fullSync && (
+          <PacedSlider
+            value={isOn ? Math.max(1, pct) : 1}
+            min={1}
+            max={100}
+            disabled={roomZone.lightCount === 0}
+            ariaLabel={`${roomZone.name} brightness`}
+            className={cn(
+              TILE_BRIGHTNESS_SLIDER_CLASS,
+              !isOn && "tile-brightness-slider-off",
+            )}
+            easeMs={UI_EASE_MS.sliderFill}
+            animateKey={hueEventRevision}
+            isGroup
+            onCommit={onBrightness}
+          />
+        )}
+      </div>
+
+      <AnimatePresence initial={false}>
+        {showScenesTray && (
+          <motion.div
+            key="scenes"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={SCENES_TRANSITION}
+            className="overflow-hidden"
+          >
+            <div className="border-t border-border/60 bg-(--widget-tray) px-2 pt-1.5 pb-1">
+              <SceneCardRail>
+                {scenes.map((scene) => (
+                  <SceneRailItem key={scene.id}>
+                    <WidgetSceneCard
+                      scene={scene}
+                      disabled={syncedCount > 0}
+                      onActivate={() => onActivateScene(scene)}
+                      onTogglePlay={() => onToggleScenePlay(scene)}
+                    />
+                  </SceneRailItem>
+                ))}
+              </SceneCardRail>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+interface SortableSpaceRowProps {
+  roomZone: HueRoomZone;
+  hasScenes: boolean;
+  preference: TraySpacePreference;
+  onUpdate: (patch: Partial<TraySpacePreference>) => void;
+}
+
+const SCENE_MODE_OPTIONS: Array<{
+  value: TraySceneDisplayMode;
+  label: string;
+}> = [
+  { value: "expandable", label: "Expand" },
+  { value: "always", label: "Always" },
+  { value: "hidden", label: "Off" },
+];
+
+const SortableSpaceRow = ({
+  roomZone,
+  hasScenes,
+  preference,
+  onUpdate,
+}: SortableSpaceRowProps) => {
+  const Icon = getRoomZoneIcon(roomZone.class);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: roomZone.id });
+
+  const style: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "flex flex-col gap-2 rounded-xl border border-border/70 bg-card/85 px-2.5 py-2 transition-opacity",
+        !preference.visible && "opacity-55",
+        isDragging && "z-10 shadow-lg ring-1 ring-ring/50",
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${roomZone.name}`}
+          className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" />
+        </button>
+
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <Icon className="size-3.5" />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium leading-tight">
+            {roomZone.name}
+          </p>
+          <p className="text-[11px] capitalize leading-tight text-muted-foreground">
+            {roomZone.resourceType}
+          </p>
+        </div>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant={preference.visible ? "secondary" : "ghost"}
+                onClick={() => onUpdate({ visible: !preference.visible })}
+                aria-label={
+                  preference.visible
+                    ? `Hide ${roomZone.name}`
+                    : `Show ${roomZone.name}`
+                }
+              >
+                {preference.visible ? (
+                  <Eye className="size-3.5" />
+                ) : (
+                  <EyeOff className="size-3.5" />
+                )}
+              </Button>
+            }
+          />
+          <TooltipContent side="left">
+            {preference.visible ? "Hide from panel" : "Show in panel"}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
+      {preference.visible && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 pl-1">
+          <button
+            type="button"
+            onClick={() =>
+              onUpdate({ showBrightness: !preference.showBrightness })
+            }
+            aria-pressed={preference.showBrightness}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+              preference.showBrightness
+                ? "border-foreground/25 bg-foreground/10 text-foreground"
+                : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <SlidersHorizontal className="size-3" />
+            <span>Slider</span>
+          </button>
+
+          {hasScenes && (
+            <div className="inline-flex items-center rounded-md border border-border/70 bg-muted/40 p-0.5">
+              {SCENE_MODE_OPTIONS.map((option) => {
+                const selected = preference.scenesMode === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => onUpdate({ scenesMode: option.value })}
+                    aria-pressed={selected}
+                    className={cn(
+                      "rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      selected
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const TrayPanelScreen = () => {
+  const prefersReducedMotion = useReducedMotion();
+  const [isVisible, setIsVisible] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [config, setConfig] = useState<TrayPanelConfig>(() =>
+    loadTrayPanelConfig(),
+  );
+  const [expandedSpaceIds, setExpandedSpaceIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const roomZones = useHueResourcesStore((s) => s.roomZones);
+  const lights = useHueResourcesStore((s) => s.lights);
+  const scenes = useHueResourcesStore((s) => s.scenes);
+  const homeName = useHueResourcesStore((s) => s.homeName);
+  const isLoading = useHueResourcesStore((s) => s.isLoading);
+  const hasLoaded = useHueResourcesStore((s) => s.hasLoaded);
+  const bridgeConnected = useHueResourcesStore((s) => s.bridgeConnected);
+  const hueEventRevision = useHueResourcesStore((s) => s.hueEventRevision);
+  const loadAll = useHueResourcesStore((s) => s.loadAll);
+  const setAllLightsState = useHueResourcesStore((s) => s.setAllLightsState);
+  const setRoomZoneState = useHueResourcesStore((s) => s.setRoomZoneState);
+  const activateScene = useHueResourcesStore((s) => s.activateScene);
+
+  const syncedLightIdsList = useEntertainmentStore((s) => s.syncedLightIds);
+  const syncedLightIds = useMemo(
+    () => new Set(syncedLightIdsList),
+    [syncedLightIdsList],
+  );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.window = "tray-panel";
+    void loadAll();
+    void invoke<boolean>("tray-panel-ready")
+      .then((open) => {
+        if (open) setIsVisible(true);
+      })
+      .catch(() => undefined);
+  }, [loadAll]);
+
+  useEffect(() => {
+    let active = true;
+    const unlistenPromise = listen<boolean>(
+      TRAY_PANEL_VISIBILITY_EVENT,
+      (event) => {
+        if (!active) return;
+        const nextVisible = Boolean(event.payload);
+        setIsVisible(nextVisible);
+        if (nextVisible) {
+          void loadAll();
+        } else {
+          setIsEditing(false);
+        }
+      },
+    );
+    return () => {
+      active = false;
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, [loadAll]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (isEditing) {
+          setIsEditing(false);
+        } else {
+          void invoke("hide-tray-panel");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEditing]);
+
+  const updateConfig = (updater: (prev: TrayPanelConfig) => TrayPanelConfig) => {
+    setConfig((prev) => {
+      const next = updater(prev);
+      saveTrayPanelConfig(next);
+      return next;
+    });
+  };
+
+  const orderedSpaces = useMemo(
+    () => resolveOrderedSpaces(roomZones, config),
+    [roomZones, config],
+  );
+
+  const visibleSpaces = useMemo(
+    () =>
+      orderedSpaces.filter(
+        (space) => getSpacePreference(config, space.id).visible,
+      ),
+    [orderedSpaces, config],
+  );
+
+  const hasCustomOrder = config.order.length > 0;
+  const visibleRooms = useMemo(
+    () => visibleSpaces.filter((rz) => rz.resourceType === "room"),
+    [visibleSpaces],
+  );
+  const visibleZones = useMemo(
+    () => visibleSpaces.filter((rz) => rz.resourceType === "zone"),
+    [visibleSpaces],
+  );
+
+  const lightsById = useMemo(
+    () => new Map(lights.map((light) => [light.id, light])),
+    [lights],
+  );
+
+  const scenesByGroupId = useMemo(() => {
+    const map = new Map<string, HueScene[]>();
+    for (const scene of scenes) {
+      if (!scene.group) continue;
+      const list = map.get(scene.group);
+      if (list) list.push(scene);
+      else map.set(scene.group, [scene]);
+    }
+    return map;
+  }, [scenes]);
+
+  const anyLightOn = useMemo(() => lights.some((l) => l.isOn), [lights]);
+  const onLightCount = useMemo(
+    () => lights.filter((l) => l.isOn).length,
+    [lights],
+  );
+
+  const toggleExpanded = (id: string) => {
+    setExpandedSpaceIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const currentIds = orderedSpaces.map((s) => s.id);
+    const oldIndex = currentIds.indexOf(String(active.id));
+    const newIndex = currentIds.indexOf(String(over.id));
+    if (oldIndex < 0 || newIndex < 0) return;
+    const nextOrder = arrayMove(currentIds, oldIndex, newIndex);
+    updateConfig((prev) => ({ ...prev, order: nextOrder }));
+  };
+
+  const updateSpacePref = (
+    spaceId: string,
+    patch: Partial<TraySpacePreference>,
+  ) => {
+    updateConfig((prev) => ({
+      ...prev,
+      spaces: {
+        ...prev.spaces,
+        [spaceId]: {
+          ...prev.spaces[spaceId],
+          ...patch,
+        },
+      },
+    }));
+  };
+
+  const renderSpaceList = (items: HueRoomZone[]) =>
+    items.map((roomZone) => {
+      const members = roomZone.lightIds
+        .map((id) => lightsById.get(id))
+        .filter((l): l is HueLight => Boolean(l));
+      const spaceScenes = scenesByGroupId.get(roomZone.id) ?? [];
+      const preference = getSpacePreference(config, roomZone.id);
+      return (
+        <QuickSpaceCard
+          key={roomZone.id}
+          roomZone={roomZone}
+          members={members}
+          scenes={spaceScenes}
+          syncedLightIds={syncedLightIds}
+          hueEventRevision={hueEventRevision}
+          preference={preference}
+          expanded={expandedSpaceIds.has(roomZone.id)}
+          onToggleScenes={() => toggleExpanded(roomZone.id)}
+          onTogglePower={(nextOn) =>
+            setRoomZoneState(roomZone, nextOn, null, "final")
+          }
+          onBrightness={(pct, phase) =>
+            setRoomZoneState(roomZone, true, pct, phase)
+          }
+          onActivateScene={(scene) => {
+            void activateScene(scene);
+          }}
+          onToggleScenePlay={(scene) => {
+            void activateScene(scene, "dynamic");
+          }}
+        />
+      );
+    });
+
+  return (
+    <TooltipProvider delay={300}>
+      <div
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) {
+            void invoke("hide-tray-panel");
+          }
+        }}
+        className="flex h-screen w-screen flex-col justify-end overflow-hidden bg-transparent p-3"
+      >
+        <HueResourcesStoreEffects />
+        <EntertainmentStoreEffects />
+
+        <motion.aside
+          initial={
+            prefersReducedMotion ? { opacity: 0 } : { x: "100%", opacity: 0.6 }
+          }
+          animate={
+            isVisible
+              ? { x: 0, opacity: 1 }
+              : prefersReducedMotion
+                ? { opacity: 0 }
+                : { x: "100%", opacity: 0 }
+          }
+          transition={
+            prefersReducedMotion
+              ? { duration: 0.1 }
+              : isVisible
+                ? FLY_IN_TRANSITION
+                : FLY_OUT_TRANSITION
+          }
+          className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 text-foreground shadow-2xl backdrop-blur-xl"
+        >
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3.5 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img
+                src={appLogo}
+                alt=""
+                className="size-6 shrink-0 rounded-md"
+                draggable={false}
+              />
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-semibold leading-tight">
+                  {isEditing ? "Customize panel" : (homeName ?? "Mote")}
+                </h1>
+                <p className="truncate text-[11px] leading-tight text-muted-foreground">
+                  {isEditing
+                    ? "Drag to reorder · toggle display"
+                    : !bridgeConnected && hasLoaded
+                      ? "Bridge unreachable"
+                      : lights.length === 0 && hasLoaded
+                        ? "No lights found"
+                        : onLightCount > 0
+                          ? `${onLightCount} of ${lights.length} lights on`
+                          : "All lights off"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!isEditing && lights.length > 0 && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant={anyLightOn ? "default" : "secondary"}
+                        onClick={() => setAllLightsState(!anyLightOn)}
+                        aria-label={
+                          anyLightOn
+                            ? "Turn all lights off"
+                            : "Turn all lights on"
+                        }
+                      >
+                        <Power className="size-3.5" />
+                      </Button>
+                    }
+                  />
+                  <TooltipContent side="bottom">
+                    {anyLightOn ? "Turn all lights off" : "Turn all lights on"}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+
+              {roomZones.length > 0 && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant={isEditing ? "default" : "outline"}
+                        onClick={() => setIsEditing((prev) => !prev)}
+                        aria-label={
+                          isEditing ? "Done customizing" : "Customize panel"
+                        }
+                      >
+                        {isEditing ? (
+                          <Check className="size-3.5" />
+                        ) : (
+                          <Settings className="size-3.5" />
+                        )}
+                      </Button>
+                    }
+                  />
+                  <TooltipContent side="bottom">
+                    {isEditing ? "Done customizing" : "Customize panel"}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="outline"
+                      onClick={() => void invoke("open-main-from-tray-panel")}
+                      aria-label="Open Mote"
+                    >
+                      <ExternalLink className="size-3.5" />
+                    </Button>
+                  }
+                />
+                <TooltipContent side="bottom">Open Mote</TooltipContent>
+              </Tooltip>
+            </div>
+          </header>
+
+          <ScrollArea
+            className="flex min-h-0 flex-col"
+            viewportClassName="!h-auto w-full min-h-0 flex-1"
+          >
+            <div className="flex flex-col gap-2.5 p-3">
+              {isLoading && !hasLoaded ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
+                  <Loader2 className="size-5 animate-spin" />
+                  <span>Loading lights…</span>
+                </div>
+              ) : !bridgeConnected && roomZones.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                  <WifiOff className="size-5" />
+                  <span>Unable to reach Hue Bridge</span>
+                </div>
+              ) : roomZones.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                  <span>No rooms or zones available.</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void invoke("open-main-from-tray-panel")}
+                  >
+                    Open Mote
+                  </Button>
+                </div>
+              ) : isEditing ? (
+                <>
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Spaces ({visibleSpaces.length}/{orderedSpaces.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      <RotateCcw className="size-3" />
+                      <span>Reset</span>
+                    </button>
+                  </div>
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext
+                      items={orderedSpaces.map((s) => s.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <div className="flex flex-col gap-2">
+                        {orderedSpaces.map((space) => (
+                          <SortableSpaceRow
+                            key={space.id}
+                            roomZone={space}
+                            hasScenes={
+                              (scenesByGroupId.get(space.id)?.length ?? 0) > 0
+                            }
+                            preference={getSpacePreference(config, space.id)}
+                            onUpdate={(patch) =>
+                              updateSpacePref(space.id, patch)
+                            }
+                          />
+                        ))}
+                      </div>
+                    </SortableContext>
+                  </DndContext>
+                </>
+              ) : visibleSpaces.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                  <span>All spaces are hidden.</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Customize panel
+                  </Button>
+                </div>
+              ) : hasCustomOrder ? (
+                <section className="flex flex-col gap-2">
+                  {renderSpaceList(visibleSpaces)}
+                </section>
+              ) : (
+                <>
+                  {visibleRooms.length > 0 && (
+                    <section className="flex flex-col gap-2">
+                      {visibleZones.length > 0 && (
+                        <h2 className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                          Rooms
+                        </h2>
+                      )}
+                      {renderSpaceList(visibleRooms)}
+                    </section>
+                  )}
+
+                  {visibleZones.length > 0 && (
+                    <section className="flex flex-col gap-2">
+                      <h2 className="px-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        Zones
+                      </h2>
+                      {renderSpaceList(visibleZones)}
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
+          </ScrollArea>
+        </motion.aside>
+      </div>
+    </TooltipProvider>
+  );
+};

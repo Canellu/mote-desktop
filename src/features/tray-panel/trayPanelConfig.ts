@@ -1,0 +1,109 @@
+import type { HueRoomZone } from "@/types/hue";
+
+const STORAGE_KEY = "mote-tray-panel-config";
+
+export type TraySceneDisplayMode = "expandable" | "always" | "hidden";
+
+export interface TraySpacePreference {
+  visible: boolean;
+  showBrightness: boolean;
+  scenesMode: TraySceneDisplayMode;
+}
+
+export interface TrayPanelConfig {
+  /** Custom ordering of room/zone UUIDs. Unlisted spaces append in default order. */
+  order: string[];
+  /** Per-space display overrides keyed by room/zone UUID. */
+  spaces: Record<string, Partial<TraySpacePreference>>;
+}
+
+export const DEFAULT_SPACE_PREFERENCE: TraySpacePreference = {
+  visible: true,
+  showBrightness: true,
+  scenesMode: "expandable",
+};
+
+export const EMPTY_TRAY_PANEL_CONFIG: TrayPanelConfig = {
+  order: [],
+  spaces: {},
+};
+
+const isSceneMode = (value: unknown): value is TraySceneDisplayMode =>
+  value === "expandable" || value === "always" || value === "hidden";
+
+export const loadTrayPanelConfig = (): TrayPanelConfig => {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return EMPTY_TRAY_PANEL_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<TrayPanelConfig>;
+    const order = Array.isArray(parsed.order)
+      ? parsed.order.filter((id): id is string => typeof id === "string")
+      : [];
+    const spaces: Record<string, Partial<TraySpacePreference>> = {};
+    if (parsed.spaces && typeof parsed.spaces === "object") {
+      for (const [id, entry] of Object.entries(parsed.spaces)) {
+        if (!entry || typeof entry !== "object") continue;
+        const clean: Partial<TraySpacePreference> = {};
+        if (typeof entry.visible === "boolean") clean.visible = entry.visible;
+        if (typeof entry.showBrightness === "boolean") {
+          clean.showBrightness = entry.showBrightness;
+        }
+        if (isSceneMode(entry.scenesMode)) clean.scenesMode = entry.scenesMode;
+        spaces[id] = clean;
+      }
+    }
+    return { order, spaces };
+  } catch {
+    return EMPTY_TRAY_PANEL_CONFIG;
+  }
+};
+
+export const saveTrayPanelConfig = (config: TrayPanelConfig): void => {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+};
+
+export const getSpacePreference = (
+  config: TrayPanelConfig,
+  spaceId: string,
+): TraySpacePreference => ({
+  ...DEFAULT_SPACE_PREFERENCE,
+  ...config.spaces[spaceId],
+});
+
+/** Returns all rooms/zones ordered by the user's saved order, with newly
+ * discovered rooms followed by zones appended at the end. */
+export const resolveOrderedSpaces = (
+  roomZones: HueRoomZone[],
+  config: TrayPanelConfig,
+): HueRoomZone[] => {
+  const byId = new Map(roomZones.map((rz) => [rz.id, rz]));
+  const result: HueRoomZone[] = [];
+  const seen = new Set<string>();
+
+  for (const id of config.order) {
+    const match = byId.get(id);
+    if (match && !seen.has(id)) {
+      result.push(match);
+      seen.add(id);
+    }
+  }
+
+  for (const rz of roomZones) {
+    if (rz.resourceType === "room" && !seen.has(rz.id)) {
+      result.push(rz);
+      seen.add(rz.id);
+    }
+  }
+  for (const rz of roomZones) {
+    if (rz.resourceType === "zone" && !seen.has(rz.id)) {
+      result.push(rz);
+      seen.add(rz.id);
+    }
+  }
+
+  return result;
+};
