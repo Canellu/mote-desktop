@@ -79,6 +79,16 @@ import {
 
 const TRAY_PANEL_VISIBILITY_EVENT = "tray-panel-visibility";
 
+interface PanelAnchor {
+  horizontal: "left" | "right";
+  vertical: "top" | "bottom";
+}
+
+interface TrayPanelVisibilityPayload {
+  open: boolean;
+  anchor: PanelAnchor;
+}
+
 const FLY_IN_TRANSITION = {
   duration: 0.22,
   ease: [0.1, 0.9, 0.2, 1] as const,
@@ -436,6 +446,10 @@ const SortableSpaceRow = ({
 export const TrayPanelScreen = () => {
   const prefersReducedMotion = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
+  const [anchor, setAnchor] = useState<PanelAnchor>({
+    horizontal: "right",
+    vertical: "bottom",
+  });
   const [isEditing, setIsEditing] = useState(false);
   const [config, setConfig] = useState<TrayPanelConfig>(() =>
     loadTrayPanelConfig(),
@@ -470,22 +484,24 @@ export const TrayPanelScreen = () => {
   useEffect(() => {
     document.documentElement.dataset.window = "tray-panel";
     void loadAll();
-    void invoke<boolean>("tray-panel-ready")
-      .then((open) => {
-        if (open) setIsVisible(true);
+    void invoke<TrayPanelVisibilityPayload>("tray-panel-ready")
+      .then((state) => {
+        setAnchor(state.anchor);
+        if (state.open) setIsVisible(true);
       })
       .catch(() => undefined);
   }, [loadAll]);
 
   useEffect(() => {
     let active = true;
-    const unlistenPromise = listen<boolean>(
+    const unlistenPromise = listen<TrayPanelVisibilityPayload>(
       TRAY_PANEL_VISIBILITY_EVENT,
       (event) => {
         if (!active) return;
-        const nextVisible = Boolean(event.payload);
-        setIsVisible(nextVisible);
-        if (nextVisible) {
+        const { open, anchor: nextAnchor } = event.payload;
+        setAnchor(nextAnchor);
+        setIsVisible(open);
+        if (open) {
           void loadAll();
         } else {
           setIsEditing(false);
@@ -635,6 +651,8 @@ export const TrayPanelScreen = () => {
       );
     });
 
+  const slideOffset = anchor.horizontal === "left" ? "-100%" : "100%";
+
   return (
     <TooltipProvider delay={300}>
       <div
@@ -643,21 +661,26 @@ export const TrayPanelScreen = () => {
             void invoke("hide-tray-panel");
           }
         }}
-        className="flex h-screen w-screen flex-col justify-end overflow-hidden bg-transparent p-3"
+        className={cn(
+          "flex h-screen w-screen flex-col overflow-hidden bg-transparent p-3",
+          anchor.vertical === "top" ? "justify-start" : "justify-end",
+        )}
       >
         <HueResourcesStoreEffects />
         <EntertainmentStoreEffects />
 
         <motion.aside
           initial={
-            prefersReducedMotion ? { opacity: 0 } : { x: "100%", opacity: 0.6 }
+            prefersReducedMotion
+              ? { opacity: 0 }
+              : { x: slideOffset, opacity: 0.6 }
           }
           animate={
             isVisible
               ? { x: 0, opacity: 1 }
               : prefersReducedMotion
                 ? { opacity: 0 }
-                : { x: "100%", opacity: 0 }
+                : { x: slideOffset, opacity: 0 }
           }
           transition={
             prefersReducedMotion
