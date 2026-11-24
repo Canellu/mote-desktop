@@ -71,7 +71,10 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         }
       >
         {isTrayPanelWindow ? (
-          <TrayPanelScreen />
+          // The taskbar fly-in reads entitlements to limit Free to one space.
+          <EntitlementProvider>
+            <TrayPanelScreen />
+          </EntitlementProvider>
         ) : isWidgetWindow ? (
           // Widgets read entitlements too, to leave Pro controls out on Free.
           <EntitlementProvider>

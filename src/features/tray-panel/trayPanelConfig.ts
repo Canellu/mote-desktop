@@ -15,6 +15,8 @@ export interface TrayPanelConfig {
   order: string[];
   /** Per-space display overrides keyed by room/zone UUID. */
   spaces: Record<string, Partial<TraySpacePreference>>;
+  /** Single active room/zone UUID shown on Free without clobbering Pro config. */
+  freeSpaceId?: string;
 }
 
 export const DEFAULT_SPACE_PREFERENCE: TraySpacePreference = {
@@ -52,7 +54,11 @@ export const loadTrayPanelConfig = (): TrayPanelConfig => {
         spaces[id] = clean;
       }
     }
-    return { order, spaces };
+    const freeSpaceId =
+      typeof parsed.freeSpaceId === "string" && parsed.freeSpaceId.length > 0
+        ? parsed.freeSpaceId
+        : undefined;
+    return { order, spaces, freeSpaceId };
   } catch {
     return EMPTY_TRAY_PANEL_CONFIG;
   }

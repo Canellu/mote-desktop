@@ -8,6 +8,7 @@ import { PlanOverview } from "@/features/pro/PlanOverview";
 import { ProPaywall } from "@/features/pro/ProPaywall";
 import { useProPurchase } from "@/features/pro/useProPurchase";
 import { cn } from "@/lib/utils";
+import { listen } from "@tauri-apps/api/event";
 import {
   useCallback,
   useEffect,
@@ -130,6 +131,20 @@ export const ProUpgradeProvider: React.FC<{ children: ReactNode }> = ({
   // Lets code with no component around it — the global shortcut handler — open
   // this, which is exactly where a refusal happens.
   useEffect(() => registerProUpgradeOpener(requestPro), [requestPro]);
+
+  // Secondary windows (e.g. taskbar fly-in) ask the main window to open the
+  // upgrade dialog over Tauri events.
+  useEffect(() => {
+    let active = true;
+    const unlistenPromise = listen<ProFeature>("open-pro-upgrade", (event) => {
+      if (!active) return;
+      requestPro(event.payload || "general");
+    });
+    return () => {
+      active = false;
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, [requestPro]);
 
   const value = useMemo(
     () => ({ requestPro, showPlan, planAnchorRef }),

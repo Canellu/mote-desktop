@@ -1,4 +1,5 @@
 import appLogo from "@/assets/app-logo.png";
+import { HueSyncIcon } from "@/components/HueSyncIcon";
 import { PacedSlider } from "@/components/PacedSlider";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -9,6 +10,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useEntitlements } from "@/context/EntitlementContext";
 import { getRoomZoneIcon } from "@/features/home-screen/components/room-zone-icons";
 import { roomZoneTileColor } from "@/features/space-screen/utils/color-state";
 import {
@@ -62,11 +64,13 @@ import {
   RotateCcw,
   Settings,
   SlidersHorizontal,
+  Sparkles,
   WifiOff,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import {
+  DEFAULT_SPACE_PREFERENCE,
   EMPTY_TRAY_PANEL_CONFIG,
   getSpacePreference,
   loadTrayPanelConfig,
@@ -164,11 +168,18 @@ const QuickSpaceCard = ({
       (preference.scenesMode === "expandable" && expanded));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/70 bg-card/85 shadow-xs">
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border bg-card/85 shadow-xs",
+        fullSync ? "border-fuchsia-400/35" : "border-border/70",
+      )}
+    >
       <div
         className={cn(
           "flex flex-col gap-2.5 px-3 py-2.5",
           TILE_INTERACTION_TRANSITION_CLASS,
+          fullSync &&
+            "bg-gradient-to-r from-indigo-500/22 via-fuchsia-500/20 to-amber-500/20",
         )}
         style={
           lit && tile.background
@@ -187,12 +198,16 @@ const QuickSpaceCard = ({
           <span
             className={cn(
               "flex size-8 shrink-0 items-center justify-center rounded-lg",
-              lit
+              lit || fullSync
                 ? "bg-foreground/10 text-foreground"
                 : "bg-muted text-muted-foreground",
             )}
           >
-            <Icon className="size-4" />
+            {fullSync ? (
+              <HueSyncIcon spin className="size-4" />
+            ) : (
+              <Icon className="size-4" />
+            )}
           </span>
 
           <div className="min-w-0 flex-1">
@@ -202,7 +217,7 @@ const QuickSpaceCard = ({
             <p
               className={cn(
                 "truncate text-[11px] leading-tight",
-                lit ? "text-foreground/75" : "text-muted-foreground",
+                lit || fullSync ? "text-foreground/80" : "text-muted-foreground",
               )}
             >
               {fullSync
@@ -238,7 +253,7 @@ const QuickSpaceCard = ({
           )}
 
           <Switch
-            checked={isOn}
+            checked={fullSync || isOn}
             disabled={fullSync || roomZone.lightCount === 0}
             onCheckedChange={onTogglePower}
             aria-label={`Toggle ${roomZone.name}`}
@@ -246,23 +261,31 @@ const QuickSpaceCard = ({
           />
         </div>
 
-        {preference.showBrightness && hasDimmable && !fullSync && (
-          <PacedSlider
-            value={isOn ? Math.max(1, pct) : 1}
-            min={1}
-            max={100}
-            disabled={roomZone.lightCount === 0}
-            ariaLabel={`${roomZone.name} brightness`}
-            className={cn(
-              TILE_BRIGHTNESS_SLIDER_CLASS,
-              !isOn && "tile-brightness-slider-off",
-            )}
-            easeMs={UI_EASE_MS.sliderFill}
-            animateKey={hueEventRevision}
-            isGroup
-            onCommit={onBrightness}
-          />
-        )}
+        {preference.showBrightness &&
+          hasDimmable &&
+          (fullSync ? (
+            <div className="flex h-3 items-center" aria-hidden="true">
+              <span className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/15">
+                <span className="block h-full w-full animate-pulse bg-gradient-to-r from-indigo-400/70 via-fuchsia-400/70 to-amber-400/70" />
+              </span>
+            </div>
+          ) : (
+            <PacedSlider
+              value={isOn ? Math.max(1, pct) : 1}
+              min={1}
+              max={100}
+              disabled={roomZone.lightCount === 0}
+              ariaLabel={`${roomZone.name} brightness`}
+              className={cn(
+                TILE_BRIGHTNESS_SLIDER_CLASS,
+                !isOn && "tile-brightness-slider-off",
+              )}
+              easeMs={UI_EASE_MS.sliderFill}
+              animateKey={hueEventRevision}
+              isGroup
+              onCommit={onBrightness}
+            />
+          ))}
       </div>
 
       <AnimatePresence initial={false}>
@@ -299,8 +322,11 @@ const QuickSpaceCard = ({
 interface SortableSpaceRowProps {
   roomZone: HueRoomZone;
   hasScenes: boolean;
+  hasPro: boolean;
+  isSelectedFree: boolean;
   preference: TraySpacePreference;
   onUpdate: (patch: Partial<TraySpacePreference>) => void;
+  onSelectFree: () => void;
 }
 
 const SCENE_MODE_OPTIONS: Array<{
@@ -315,8 +341,11 @@ const SCENE_MODE_OPTIONS: Array<{
 const SortableSpaceRow = ({
   roomZone,
   hasScenes,
+  hasPro,
+  isSelectedFree,
   preference,
   onUpdate,
+  onSelectFree,
 }: SortableSpaceRowProps) => {
   const Icon = getRoomZoneIcon(roomZone.class);
   const {
@@ -326,33 +355,39 @@ const SortableSpaceRow = ({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: roomZone.id });
+  } = useSortable({ id: roomZone.id, disabled: !hasPro });
 
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
   };
 
+  const isVisible = hasPro ? preference.visible : isSelectedFree;
+
   return (
     <div
       ref={setNodeRef}
       style={style}
+      onClick={!hasPro && !isSelectedFree ? onSelectFree : undefined}
       className={cn(
         "flex flex-col gap-2 rounded-xl border border-border/70 bg-card/85 px-2.5 py-2 transition-opacity",
-        !preference.visible && "opacity-55",
+        !isVisible && "opacity-55",
+        !hasPro && !isSelectedFree && "cursor-pointer hover:opacity-85",
         isDragging && "z-10 shadow-lg ring-1 ring-ring/50",
       )}
     >
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label={`Reorder ${roomZone.name}`}
-          className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
-        >
-          <GripVertical className="size-4" />
-        </button>
+        {hasPro && (
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder ${roomZone.name}`}
+            className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
+          >
+            <GripVertical className="size-4" />
+          </button>
+        )}
 
         <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
           <Icon className="size-3.5" />
@@ -367,35 +402,59 @@ const SortableSpaceRow = ({
           </p>
         </div>
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={preference.visible ? "secondary" : "ghost"}
-                onClick={() => onUpdate({ visible: !preference.visible })}
-                aria-label={
-                  preference.visible
-                    ? `Hide ${roomZone.name}`
-                    : `Show ${roomZone.name}`
-                }
-              >
-                {preference.visible ? (
-                  <Eye className="size-3.5" />
-                ) : (
-                  <EyeOff className="size-3.5" />
-                )}
-              </Button>
+        {hasPro ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={preference.visible ? "secondary" : "ghost"}
+                  onClick={() => onUpdate({ visible: !preference.visible })}
+                  aria-label={
+                    preference.visible
+                      ? `Hide ${roomZone.name}`
+                      : `Show ${roomZone.name}`
+                  }
+                >
+                  {preference.visible ? (
+                    <Eye className="size-3.5" />
+                  ) : (
+                    <EyeOff className="size-3.5" />
+                  )}
+                </Button>
+              }
+            />
+            <TooltipContent side="left">
+              {preference.visible ? "Hide from panel" : "Show in panel"}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={isSelectedFree ? "default" : "ghost"}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectFree();
+            }}
+            aria-pressed={isSelectedFree}
+            aria-label={
+              isSelectedFree
+                ? `${roomZone.name} shown in panel`
+                : `Show ${roomZone.name} in panel`
             }
-          />
-          <TooltipContent side="left">
-            {preference.visible ? "Hide from panel" : "Show in panel"}
-          </TooltipContent>
-        </Tooltip>
+          >
+            {isSelectedFree ? (
+              <Check className="size-3.5" />
+            ) : (
+              <Eye className="size-3.5" />
+            )}
+          </Button>
+        )}
       </div>
 
-      {preference.visible && (
+      {hasPro && preference.visible && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 pl-1">
           <button
             type="button"
@@ -444,6 +503,7 @@ const SortableSpaceRow = ({
 };
 
 export const TrayPanelScreen = () => {
+  const { hasPro } = useEntitlements();
   const prefersReducedMotion = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const [anchor, setAnchor] = useState<PanelAnchor>({
@@ -536,20 +596,40 @@ export const TrayPanelScreen = () => {
     });
   };
 
+  const openProUpgrade = () => {
+    void invoke("open-main-from-tray-panel", { proFeature: "tray_panel" });
+  };
+
   const orderedSpaces = useMemo(
-    () => resolveOrderedSpaces(roomZones, config),
-    [roomZones, config],
-  );
-
-  const visibleSpaces = useMemo(
     () =>
-      orderedSpaces.filter(
-        (space) => getSpacePreference(config, space.id).visible,
-      ),
-    [orderedSpaces, config],
+      resolveOrderedSpaces(roomZones, hasPro ? config : EMPTY_TRAY_PANEL_CONFIG),
+    [roomZones, config, hasPro],
   );
 
-  const hasCustomOrder = config.order.length > 0;
+  const activeFreeSpaceId = useMemo(() => {
+    if (orderedSpaces.length === 0) return null;
+    if (
+      config.freeSpaceId &&
+      orderedSpaces.some((space) => space.id === config.freeSpaceId)
+    ) {
+      return config.freeSpaceId;
+    }
+    return orderedSpaces[0].id;
+  }, [orderedSpaces, config.freeSpaceId]);
+
+  const visibleSpaces = useMemo(() => {
+    if (!hasPro) {
+      const match = orderedSpaces.find(
+        (space) => space.id === activeFreeSpaceId,
+      );
+      return match ? [match] : [];
+    }
+    return orderedSpaces.filter(
+      (space) => getSpacePreference(config, space.id).visible,
+    );
+  }, [orderedSpaces, config, hasPro, activeFreeSpaceId]);
+
+  const hasCustomOrder = hasPro && config.order.length > 0;
   const visibleRooms = useMemo(
     () => visibleSpaces.filter((rz) => rz.resourceType === "room"),
     [visibleSpaces],
@@ -591,6 +671,7 @@ export const TrayPanelScreen = () => {
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
+    if (!hasPro) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const currentIds = orderedSpaces.map((s) => s.id);
@@ -601,10 +682,15 @@ export const TrayPanelScreen = () => {
     updateConfig((prev) => ({ ...prev, order: nextOrder }));
   };
 
+  const selectFreeSpace = (spaceId: string) => {
+    updateConfig((prev) => ({ ...prev, freeSpaceId: spaceId }));
+  };
+
   const updateSpacePref = (
     spaceId: string,
     patch: Partial<TraySpacePreference>,
   ) => {
+    if (!hasPro) return;
     updateConfig((prev) => ({
       ...prev,
       spaces: {
@@ -623,7 +709,9 @@ export const TrayPanelScreen = () => {
         .map((id) => lightsById.get(id))
         .filter((l): l is HueLight => Boolean(l));
       const spaceScenes = scenesByGroupId.get(roomZone.id) ?? [];
-      const preference = getSpacePreference(config, roomZone.id);
+      const preference = hasPro
+        ? getSpacePreference(config, roomZone.id)
+        : DEFAULT_SPACE_PREFERENCE;
       return (
         <QuickSpaceCard
           key={roomZone.id}
@@ -705,7 +793,9 @@ export const TrayPanelScreen = () => {
                 </h1>
                 <p className="truncate text-[11px] leading-tight text-muted-foreground">
                   {isEditing
-                    ? "Drag to reorder · toggle display"
+                    ? hasPro
+                      ? "Drag to reorder · toggle display"
+                      : "Choose 1 space · Pro unlocks all"
                     : !bridgeConnected && hasLoaded
                       ? "Bridge unreachable"
                       : lights.length === 0 && hasLoaded
@@ -818,18 +908,40 @@ export const TrayPanelScreen = () => {
                 </div>
               ) : isEditing ? (
                 <>
+                  {!hasPro && (
+                    <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-muted/45 px-3 py-2">
+                      <p className="text-[11px] leading-snug text-muted-foreground">
+                        Free shows 1 space. Mote Pro unlocks all spaces,
+                        reordering, and display options.
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="default"
+                        onClick={openProUpgrade}
+                        className="h-7 shrink-0 gap-1 px-2 text-xs"
+                      >
+                        <Sparkles className="size-3" />
+                        <span>Pro</span>
+                      </Button>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between px-1">
                     <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       Spaces ({visibleSpaces.length}/{orderedSpaces.length})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      <RotateCcw className="size-3" />
-                      <span>Reset</span>
-                    </button>
+                    {hasPro && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                      >
+                        <RotateCcw className="size-3" />
+                        <span>Reset</span>
+                      </button>
+                    )}
                   </div>
                   <DndContext
                     sensors={sensors}
@@ -848,10 +960,13 @@ export const TrayPanelScreen = () => {
                             hasScenes={
                               (scenesByGroupId.get(space.id)?.length ?? 0) > 0
                             }
+                            hasPro={hasPro}
+                            isSelectedFree={space.id === activeFreeSpaceId}
                             preference={getSpacePreference(config, space.id)}
                             onUpdate={(patch) =>
                               updateSpacePref(space.id, patch)
                             }
+                            onSelectFree={() => selectFreeSpace(space.id)}
                           />
                         ))}
                       </div>
@@ -889,11 +1004,29 @@ export const TrayPanelScreen = () => {
 
                   {visibleZones.length > 0 && (
                     <section className="flex flex-col gap-2">
-                      <h2 className="px-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Zones
-                      </h2>
+                      {visibleRooms.length > 0 && (
+                        <h2 className="px-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                          Zones
+                        </h2>
+                      )}
                       {renderSpaceList(visibleZones)}
                     </section>
+                  )}
+
+                  {!hasPro && orderedSpaces.length > 1 && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2">
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        1 of {orderedSpaces.length} spaces · Mote Pro shows all
+                      </span>
+                      <button
+                        type="button"
+                        onClick={openProUpgrade}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                      >
+                        <Sparkles className="size-3" />
+                        <span>Upgrade</span>
+                      </button>
+                    </div>
                   )}
                 </>
               )}

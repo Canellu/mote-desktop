@@ -4,6 +4,7 @@ import { createContext, useContext, type RefObject } from "react";
 export type ProFeature =
   | "multiple_bridges"
   | "advanced_widgets"
+  | "tray_panel"
   | "dashboard_custom_layout"
   | "global_shortcuts"
   | "local_automation"

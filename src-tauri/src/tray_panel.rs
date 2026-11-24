@@ -443,7 +443,14 @@ pub fn hide_tray_panel(app: AppHandle) {
 }
 
 #[tauri::command(rename = "open-main-from-tray-panel")]
-pub fn open_main_from_tray_panel(app: AppHandle) -> Result<(), String> {
+pub fn open_main_from_tray_panel(
+    app: AppHandle,
+    pro_feature: Option<String>,
+) -> Result<(), String> {
     hide_immediately(&app);
-    crate::commands::app_settings::show_main_window(&app)
+    crate::commands::app_settings::show_main_window(&app)?;
+    if let Some(feature) = pro_feature {
+        let _ = app.emit_to("main", "open-pro-upgrade", feature);
+    }
+    Ok(())
 }

@@ -99,6 +99,8 @@ releases.
   direction, stacking or fading, expansion direction, and auto collapse.
 - Choose light, dark, or system appearance and configure tray and startup
   behavior.
+- Slide open a taskbar quick-control panel from a pinned tray icon to control
+  one room or zone with brightness and scenes, plus an All lights toggle.
 - Keep Hue credentials in the Windows credential store and preferences on your
   device.
 
@@ -118,6 +120,9 @@ releases.
   placement, pinning, and always-on-top behavior. Set open and collapsed sizes
   separately, and let pinned controls float without a background until you
   hover the top edge.
+- Show all rooms and zones in the taskbar quick-control panel, drag to reorder
+  spaces, hide ones you don't need, and customize per-space brightness sliders
+  and scene display modes.
 - Reorder cards and persist a custom home-dashboard layout.
 - Save and switch among multiple Hue Bridges, with one active bridge at a time.
 

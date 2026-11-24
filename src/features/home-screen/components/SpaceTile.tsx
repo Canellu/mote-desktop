@@ -1,3 +1,4 @@
+import { HueSyncIcon } from "@/components/HueSyncIcon";
 import { PacedSlider } from "@/components/PacedSlider";
 import { SyncIndicator } from "@/components/SyncIndicator";
 import { Card } from "@/components/ui/card";
@@ -125,11 +126,15 @@ export const SpaceTile: React.FC<SpaceTileProps> = ({
         <span
           className={cn(
             "relative flex size-(--tile-icon-box) shrink-0 items-center justify-center",
-            tile.active ? "text-foreground" : "text-muted-foreground",
+            tile.active || fullSync ? "text-foreground" : "text-muted-foreground",
           )}
         >
-          <Icon size={26} strokeWidth={2.5} className="size-(--tile-icon)" />
-          {syncedLightCount > 0 && (
+          {fullSync ? (
+            <HueSyncIcon spin className="size-(--tile-icon)" />
+          ) : (
+            <Icon size={26} strokeWidth={2.5} className="size-(--tile-icon)" />
+          )}
+          {syncedLightCount > 0 && !fullSync && (
             <SyncIndicator
               syncedCount={syncedLightCount}
               totalCount={members.length}

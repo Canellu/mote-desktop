@@ -1,3 +1,4 @@
+import { HueSyncIcon } from "@/components/HueSyncIcon";
 import {
   Tooltip,
   TooltipContent,
@@ -5,7 +6,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Radio } from "lucide-react";
 
 export const SyncIndicator: React.FC<{
   syncedCount: number;
@@ -39,7 +39,7 @@ export const SyncIndicator: React.FC<{
                 className,
               )}
             >
-              <Radio className="size-3" />
+              <HueSyncIcon spin className="size-3" />
               {showCount && (
                 <span>
                   {syncedCount}/{totalCount}

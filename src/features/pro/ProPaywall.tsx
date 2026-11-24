@@ -10,6 +10,7 @@ import {
   Check,
   Keyboard,
   LayoutGrid,
+  PanelRight,
   Radio,
   Router,
   Sparkles,
@@ -21,6 +22,7 @@ import {
 const LEAD: Record<ProFeature, string> = {
   multiple_bridges: "A second bridge is part of Mote Pro",
   advanced_widgets: "This widget needs Mote Pro",
+  tray_panel: "Full taskbar quick controls are part of Mote Pro",
   dashboard_custom_layout: "Your own layout is part of Mote Pro",
   global_shortcuts: "Shortcuts are part of Mote Pro",
   local_automation: "Automations are part of Mote Pro",
@@ -57,6 +59,12 @@ const INCLUDED = [
     title: "Richer widgets",
     detail:
       "More controls, custom sizing and placement, and four extra mascot styles.",
+  },
+  {
+    icon: PanelRight,
+    title: "Taskbar quick-control panel",
+    detail:
+      "Every room and zone from your taskbar, ordered and configured your way.",
   },
   {
     icon: LayoutGrid,

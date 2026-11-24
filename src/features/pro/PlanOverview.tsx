@@ -27,6 +27,11 @@ const COMPARISON: { name: string; free: PlanValue; pro: PlanValue }[] = [
   { name: "Hue Play HDMI Sync Box", free: "One box", pro: "Multiple" },
   { name: "Hue Bridges", free: "One", pro: "Multiple" },
   { name: "Desktop widgets", free: "One", pro: "Unlimited" },
+  {
+    name: "Taskbar quick-control panel",
+    free: "One space",
+    pro: "All spaces & layout",
+  },
   { name: "Mascot styles", free: "Cartoon", pro: "All five" },
   {
     name: "Mascot, pill, or bubble; fold and auto-collapse options",

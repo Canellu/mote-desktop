@@ -99,6 +99,7 @@ Pro brings everything back as it was.
   settings enforces the Free composition and appearance in `set-widget-config`
   as well as `set-widget-controls`.
 - A saved custom dashboard layout stays saved; Home shows rooms-first grouping.
+- The taskbar quick-control panel shows one space (chosen in Customize) with default brightness and expandable scenes; saved Pro ordering and per-space display options stay intact for when Pro returns.
 - Switching to another saved bridge requires `multiple_bridges`; removing one
   never does.
 - Global shortcuts refuse at execution, as before.

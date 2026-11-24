@@ -293,3 +293,36 @@ repositories are public. The value must match the `APP_TOKEN` secret on the
 - All Hue resource ids used by the UI are v2 UUIDs whenever possible.
 - Room/zone power and brightness controls must target their `grouped_light`
   resource id, not the room/zone resource id.
+
+## Releasing
+
+Follow `docs/releasing.md` and these end-to-end steps whenever asked to release
+a new version:
+
+1. **Sync feature & plan copy (when features or Free/Pro boundaries changed):**
+   - App: `src/features/pro/PlanOverview.tsx` and `src/features/pro/ProPaywall.tsx`
+   - Docs: `docs/free-pro-feature-matrix.md` and `docs/microsoft-store-listing-copy.md`
+   - Website: `mote-website/src/routes/free-and-pro.tsx` and `mote-website/src/routes/features.tsx`
+2. **Version bump:** Update `package.json`, `src-tauri/Cargo.toml`, and
+   `src-tauri/tauri.conf.json` to the same `MAJOR.MINOR.PATCH` version (never
+   reuse a published Store version). Run `bun run version:check`.
+3. **Release notes (unless told to skip):** Update `CHANGELOG.md`, `WhatsNew`
+   (if user-facing highlights apply), and `docs/releases/<version>-partner-center.md`.
+4. **Build the Store package:** Run `pwsh -NoProfile -File scripts/build-msix.ps1`.
+   Verify `store-packages/MoteDesktop_<version>.0_x64.msix` is produced.
+5. **Microsoft Partner Center submission (via browser):**
+   - Open Partner Center (`https://partner.microsoft.com/dashboard/windows/overview`)
+     and pause for the user to sign in if needed.
+   - Navigate to **Mote Desktop** → start or open the active **Update** submission.
+   - In **Packages**: upload `store-packages/MoteDesktop_<version>.0_x64.msix`,
+     remove the previous superseded x64 package, and keep `0.10.1.0` unless
+     instructed otherwise.
+   - Check **Manage package flights** and remove/update any live flight that
+     would outrank the release.
+   - In **Store listings → English (United States)**: update **What's new in
+     this version** and any changed listing copy (description, product
+     features) to match the release. Save the draft.
+   - **Stop before clicking "Submit to the Store"** — leave the prepared
+     submission ready for the user to review and click Submit themselves.
+6. **Personal copy:** After preparing the release, ask the user whether to run
+   `bun run install:personal` to update their local Pro copy.
