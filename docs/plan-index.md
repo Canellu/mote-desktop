@@ -36,6 +36,15 @@ fallback shortlist is recorded in the Microsoft Store release plan.
 | [Local network presence](./local-network-presence-plan.md)                                            | Shipped in 0.6.0 (Windows)                    | Presence detection and presence-rule UX                                                              |
 | [Interface density](./interface-density-plan.md)                                                      | Shipped in 0.9.0                              | Compact spacing tokens and a density setting, complementing Interface scale                          |
 
+## Deferred features
+
+- **Windows display controls.** Once Mote Home's LightBulb replacement is
+  working, plan a version ready to ship in Mote Desktop. Bring over manual
+  screen warmth and brightness controls and the day/night schedule that follows
+  local sunrise and sunset. Design the display controls to work together with
+  Philips Hue lighting. Decide during planning whether to split the feature
+  between Free and Pro or make it Pro-only.
+
 ## Boundaries that prevent duplicate work
 
 - Calendar, Pomodoro, and presence rules consume the shared
