@@ -59,6 +59,7 @@ const DiagnosticsDetails = ({ lines }: { lines: string[] | null }) => (
       {/* The cap goes on the viewport: it fills the root, so a max-height on
           the root alone never makes the viewport scroll. */}
       <ScrollArea
+        fade
         className="border-t border-foreground/8"
         viewportClassName="max-h-56"
       >

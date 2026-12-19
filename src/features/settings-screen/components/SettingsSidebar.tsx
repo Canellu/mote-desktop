@@ -32,6 +32,7 @@ export const SettingsSidebar = ({
     <TooltipProvider>
       <aside className="flex w-16 shrink-0 flex-col border-r border-border @2xl:w-60">
         <ScrollArea
+          fade
           className="min-h-0 flex-1"
           contentClassName="flex flex-col gap-6 p-3 @2xl:gap-8 @2xl:p-4"
         >

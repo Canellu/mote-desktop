@@ -260,6 +260,7 @@ export const SettingsWizardViewport = ({
         step
       ) : (
         <ScrollArea
+          fade
           className="min-h-0 flex-1"
           contentClassName="flex min-h-full flex-col"
         >

@@ -529,7 +529,7 @@ const ControlSheetBody = ({
           <TogglesControlBody control={control} onChange={onChange} />
         </div>
       ) : (
-        <ScrollArea className="min-h-0 flex-1">
+        <ScrollArea fade className="min-h-0 flex-1">
           <div className="grid grid-cols-1 gap-4 p-6">
             <SingleControlBody
               control={control}

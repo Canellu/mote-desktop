@@ -880,6 +880,7 @@ export const TrayPanelScreen = () => {
           </header>
 
           <ScrollArea
+            fade
             className="flex min-h-0 flex-col"
             viewportClassName="!h-auto w-full min-h-0 flex-1"
           >

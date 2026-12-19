@@ -542,7 +542,12 @@ export const EntertainmentAreaWizard = ({
               onMove={updatePlacement}
               className="min-h-64 w-full flex-1"
             />
-            <ScrollArea className="max-h-32 shrink-0">
+            <ScrollArea
+              orientation="horizontal"
+              fade="horizontal"
+              contentClassName="min-w-0!"
+              className="max-h-32 shrink-0"
+            >
               <div className="flex gap-2 pb-2">
                 {selectedCapabilities.map(({ light }, index) => (
                   <button

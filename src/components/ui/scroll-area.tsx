@@ -61,19 +61,19 @@ function ScrollArea({
           orientation === "horizontal" && "overscroll-x-contain",
           orientation === "both" && "overscroll-contain",
           // Only fades an edge once there's content to scroll toward, driven by
-          // the Root's data-overflow-{x,y}-{start,end} attributes.
+          // the viewport itself so nested scroll areas fade independently.
           (fadeTop || fadeBottom) &&
-            "[--sa-fade:0px] [mask-image:linear-gradient(to_bottom,transparent,black_var(--sa-fade-top,var(--sa-fade)),black_calc(100%_-_var(--sa-fade-bottom,var(--sa-fade))),transparent)]",
+            "[--sa-fade-top:0px] [--sa-fade-bottom:0px] [mask-image:linear-gradient(to_bottom,transparent,black_var(--sa-fade-top),black_calc(100%_-_var(--sa-fade-bottom)),transparent)]",
           fadeTop &&
-            "group-data-[overflow-y-start]/scroll-area:[--sa-fade-top:2rem]",
+            "data-[overflow-y-start]:[--sa-fade-top:2rem]",
           fadeBottom &&
-            "group-data-[overflow-y-end]/scroll-area:[--sa-fade-bottom:2rem]",
+            "data-[overflow-y-end]:[--sa-fade-bottom:2rem]",
           (fadeLeft || fadeRight) &&
-            "[--sa-fade:0px] [mask-image:linear-gradient(to_right,transparent,black_var(--sa-fade-left,var(--sa-fade)),black_calc(100%_-_var(--sa-fade-right,var(--sa-fade))),transparent)]",
+            "[--sa-fade-left:0px] [--sa-fade-right:0px] [mask-image:linear-gradient(to_right,transparent,black_var(--sa-fade-left),black_calc(100%_-_var(--sa-fade-right)),transparent)]",
           fadeLeft &&
-            "group-data-[overflow-x-start]/scroll-area:[--sa-fade-left:2rem]",
+            "data-[overflow-x-start]:[--sa-fade-left:2rem]",
           fadeRight &&
-            "group-data-[overflow-x-end]/scroll-area:[--sa-fade-right:2rem]",
+            "data-[overflow-x-end]:[--sa-fade-right:2rem]",
           viewportClassName,
         )}
       >

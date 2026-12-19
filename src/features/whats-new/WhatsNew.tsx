@@ -63,7 +63,7 @@ export const WhatsNew = () => {
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="-mx-1 min-h-0">
+        <ScrollArea fade className="-mx-1 min-h-0">
           <div className="grid gap-5 px-1">
             {notes?.sections.map((section) => (
               <section key={section.title} className="grid gap-2">
