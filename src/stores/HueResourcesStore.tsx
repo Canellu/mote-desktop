@@ -359,6 +359,34 @@ const enqueueLightColorWrite = (write: PendingLightColorWrite): void => {
   void drainLightColorWrites();
 };
 
+const WRITE_RESYNC_RETRY_MS = 2_000;
+let writeResyncTimer: ReturnType<typeof setTimeout> | undefined;
+
+// A failed write leaves its optimistic value on screen, and only a read from
+// the bridge can correct it. The bridge is often still unreachable right after
+// the failure, so keep trying until a read succeeds.
+const resyncAfterFailedWrite = async (): Promise<void> => {
+  clearTimeout(writeResyncTimer);
+  const { loadLights, loadAll } = useHueResourcesStore.getState();
+  try {
+    await loadLights();
+  } catch {
+    clearTimeout(writeResyncTimer);
+    writeResyncTimer = setTimeout(
+      () => void resyncAfterFailedWrite(),
+      WRITE_RESYNC_RETRY_MS,
+    );
+    return;
+  }
+  await loadAll();
+};
+
+/** `id` keeps a drag's repeated failures to one message. */
+const handleFailedWrite = (id: string, message: string, error: unknown) => {
+  toast.error(message, { id: `failed-write-${id}`, description: String(error) });
+  void resyncAfterFailedWrite();
+};
+
 const scheduleSceneEventRefresh = (loadScenes: () => Promise<void>): void => {
   if (sceneEventRefreshTimer != null) return;
   sceneEventRefreshTimer = setTimeout(() => {
@@ -1148,8 +1176,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         ...lightIds,
         ...state.roomZones.map((roomZone) => roomZone.groupedLightId),
       ]);
-      toast.error("Couldn’t update all lights.", { description: String(error) });
-      void get().loadAll();
+      handleFailedWrite("all", "Couldn’t update all lights.", error);
     });
   },
 
@@ -1160,8 +1187,6 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
     );
     if (memberIds.size === 0) return;
     const hasSyncedMembers = memberIds.size < roomZone.lightIds.length;
-    const useGroupedLight =
-      !hasSyncedMembers && roomZone.groupedLightId != null;
     const controllableMembers = get().lights.filter((light) =>
       memberIds.has(light.id),
     );
@@ -1169,20 +1194,29 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
       (light) => light.isOn,
     );
     const controllableAnyOn = onControllableMembers.length > 0;
-    const controllableBrightness =
-      onControllableMembers.length > 0
-        ? onControllableMembers.reduce(
-            (sum, light) => sum + (light.brightness ?? 0),
-            0,
-          ) / onControllableMembers.length
-        : null;
     const isToggle = brightnessPct === null;
+    const restoredLevels =
+      isToggle && nextOn
+        ? controllableMembers.map((light) => restoreBrightness(light.brightness))
+        : [];
+    // One group write carries one level, so lights that were dimmed
+    // differently are switched on individually to keep their own.
+    const useGroupedLight =
+      !hasSyncedMembers &&
+      roomZone.groupedLightId != null &&
+      new Set(restoredLevels).size <= 1;
     // Turning on sends a concrete brightness as well as `on`; some grouped
     // light states accept `on: true` but do not physically wake the members
     // until dimming is written. Turning off still sends only `on: false`.
-    const sendBrightness = nextOn
+    const levelFor = (light: HueLight): number | null =>
+      nextOn
+        ? brightnessPct === null
+          ? restoreBrightness(light.brightness)
+          : Math.max(1, brightnessPct)
+        : null;
+    const groupLevel = nextOn
       ? brightnessPct === null
-        ? restoreBrightness(controllableBrightness)
+        ? restoreBrightness(restoredLevels[0])
         : Math.max(1, brightnessPct)
       : null;
     const transitionMs =
@@ -1220,17 +1254,19 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         roomZone.groupedLightId!,
         {
           on: nextOn,
-          ...(sendBrightness !== null ? { brightness: sendBrightness } : {}),
+          ...(groupLevel !== null ? { brightness: groupLevel } : {}),
         },
         groupToggleLock,
       );
     }
-    for (const memberId of memberIds) {
+    for (const light of controllableMembers) {
+      if (!memberIds.has(light.id)) continue;
+      const level = levelFor(light);
       lockResource(
-        memberId,
+        light.id,
         {
           on: nextOn,
-          ...(sendBrightness !== null ? { brightness: sendBrightness } : {}),
+          ...(level !== null ? { brightness: level } : {}),
         },
         groupToggleLock,
       );
@@ -1242,10 +1278,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
           ? {
               ...light,
               isOn: nextOn,
-              brightness:
-                sendBrightness ??
-                (nextOn ? restoreBrightness(light.brightness) : null) ??
-                light.brightness,
+              brightness: levelFor(light) ?? light.brightness,
             }
           : light,
       );
@@ -1288,18 +1321,20 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
       ? invoke("set-grouped-light-state", {
           id: roomZone.groupedLightId,
           on: sendOn,
-          brightness: sendBrightness,
+          brightness: groupLevel,
           transitionMs,
         })
       : Promise.all(
-          [...memberIds].map((id) =>
-            invoke("set-light-state", {
-              id,
-              on: sendOn,
-              brightness: sendBrightness,
-              transitionMs,
-            }),
-          ),
+          controllableMembers
+            .filter((light) => memberIds.has(light.id))
+            .map((light) =>
+              invoke("set-light-state", {
+                id: light.id,
+                on: sendOn,
+                brightness: levelFor(light),
+                transitionMs,
+              }),
+            ),
         );
 
     void write.catch((e) => {
@@ -1307,8 +1342,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         ...(useGroupedLight ? [roomZone.groupedLightId] : []),
         ...memberIds,
       ]);
-      toast.error(`Couldn’t update ${roomZone.name}.`, { description: String(e) });
-      void get().loadAll();
+      handleFailedWrite(roomZone.id, `Couldn’t update ${roomZone.name}.`, e);
     });
   },
 
@@ -1362,8 +1396,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
       transitionMs,
     }).catch((e) => {
       clearResourceLocks([light.id]);
-      set({ error: String(e) || "Unable to update light." });
-      void get().loadLights();
+      handleFailedWrite(light.id, `Couldn’t update ${light.name}.`, e);
     });
   },
 
@@ -1444,8 +1477,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         if (lightColorWriteVersions.get(light.id) !== writeVersion) return;
         lightColorWriteVersions.delete(light.id);
         clearResourceLocks([light.id]);
-        set({ error: String(error) || "Unable to update color." });
-        void get().loadLights();
+        handleFailedWrite(light.id, `Couldn’t update ${light.name}.`, error);
       },
     });
   },
@@ -1509,8 +1541,11 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         transitionMs: COLOR_TRANSITION_MS,
       }).catch((error) => {
         clearResourceLocks([...targetIds]);
-        set({ error: String(error) || "Unable to update color." });
-        void get().loadLights();
+        handleFailedWrite(
+          roomZone.id,
+          `Couldn’t update ${roomZone.name}.`,
+          error,
+        );
       });
     });
   },
@@ -1818,8 +1853,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
       }
     } catch (e) {
       clearResourceLocks([...targetIds, ...groupedLightIds]);
-      set({ error: String(e) || "Unable to activate scene." });
-      void get().loadAll();
+      handleFailedWrite(scene.id, `Couldn’t start ${scene.name}.`, e);
     }
   },
 

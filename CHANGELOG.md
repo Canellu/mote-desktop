@@ -7,6 +7,8 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ### Fixes
 
+- Turning a room or zone back on returns each light to its last brightness instead of 100%.
+- When a light, color or scene change fails, Mote says so and shows the real state of your lights once the bridge responds again.
 - Scroll shadows now show when there is more to see in Settings, setup wizards, widget controls, the taskbar panel, diagnostics and release notes.
 - Feedback buttons stay visible in small windows. Faded edges show when you can scroll for more. The Entertainment Areas heading, device search hint and Sync description fit at higher zoom.
 - Home now reports failed power changes and missing bridge data. Sync offers a retry when entertainment areas fail to load.
