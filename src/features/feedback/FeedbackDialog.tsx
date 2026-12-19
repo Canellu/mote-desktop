@@ -234,6 +234,7 @@ export const FeedbackDialog = ({
             </DialogHeader>
 
             <ScrollArea
+              fade
               className="-mx-1 min-h-0"
               contentClassName="grid gap-5 px-1 py-1"
             >
