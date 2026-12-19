@@ -421,7 +421,7 @@ export const DevicesTab = ({
             <Input
               value={deviceQuery}
               onChange={(event) => setDeviceQuery(event.target.value)}
-              placeholder="Search by name, product, or capability"
+              placeholder="Search devices"
               aria-label="Search devices"
               className="pl-9 pr-9"
             />

@@ -191,7 +191,7 @@ export const FeedbackDialog = ({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {children}
 
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
         {state.phase === "sent" ? (
           <>
             <DialogHeader>
@@ -233,7 +233,10 @@ export const FeedbackDialog = ({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="grid gap-5">
+            <ScrollArea
+              className="-mx-1 min-h-0"
+              contentClassName="grid gap-5 px-1 py-1"
+            >
               {isReport && (
                 <div className="grid gap-2">
                   <Label htmlFor="diagnostics-note">
@@ -357,7 +360,7 @@ export const FeedbackDialog = ({
                   {state.message}
                 </p>
               )}
-            </div>
+            </ScrollArea>
 
             <DialogFooter>
               <DialogClose

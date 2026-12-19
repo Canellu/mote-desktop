@@ -527,7 +527,7 @@ const ShellHeader: React.FC = () => {
                     : activeSyncArea
                       ? "Choose what drives this entertainment area"
                       : onSync
-                        ? "Light sync from this PC or the HDMI Sync Box"
+                        ? "PC or Sync Box"
                         : onFocus
                           ? "Timed sessions your lights keep time for"
                           : onAutomations
@@ -642,7 +642,7 @@ const ShellHeader: React.FC = () => {
             }
           >
             <Plus size={20} />
-            Add entertainment areas
+            Create area
           </Button>
         ) : onAutomations && !automationsHeader.pageOpen ? (
           <Button

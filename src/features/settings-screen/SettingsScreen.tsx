@@ -329,10 +329,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             viewportRef={viewportRef}
           >
             <div className="mx-auto w-full max-w-3xl pt-8">
-              {/* One row at every width, the action level with the title: the
-                  description wraps beneath it, and the button keeps its size. */}
-              <div className="flex items-start justify-between gap-4 pb-8 @2xl:pb-10">
-                <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-8 @2xl:pb-10">
+                <div className="min-w-min flex-1 space-y-2">
                   <h1 className="flex items-center gap-2.5 font-heading text-2xl font-semibold tracking-tight">
                     {activeTabDetails.label}
                     {activeTabDetails.pro && <ProTag />}
