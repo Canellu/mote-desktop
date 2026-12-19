@@ -5,6 +5,10 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ## Unreleased
 
+### Fixes
+
+- Home now reports failed power changes and missing bridge data. Sync offers a retry when entertainment areas fail to load.
+
 ## [0.13.0] - 2026-11-23
 
 ### Highlights

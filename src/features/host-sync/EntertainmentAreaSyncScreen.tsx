@@ -2,10 +2,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SyncBoxScreen } from "@/features/sync-box/SyncBoxScreen";
+import { AreaLoadStatus } from "./AreaLoadStatus";
 import { useEntertainmentStore } from "@/stores/EntertainmentStore";
 import { useStepBack } from "@/hooks/useStepBack";
 import { useNavigate } from "@tanstack/react-router";
-import { Loader2, Monitor, Move3d, TriangleAlert, Tv } from "lucide-react";
+import { Monitor, Move3d, TriangleAlert, Tv } from "lucide-react";
 import { useState } from "react";
 import { ProTag } from "@/features/settings-screen/components/ProTag";
 import { PcSyncScreen } from "./PcSyncScreen";
@@ -32,23 +33,12 @@ export const EntertainmentAreaSyncScreen = ({ areaId }: { areaId: string }) => {
       }),
   );
   const areas = useEntertainmentStore((store) => store.areas);
-  const hasLoaded = useEntertainmentStore((store) => store.hasLoaded);
+  const loadState = useEntertainmentStore((store) => store.loadState);
   const [source, setSource] = useState<SyncSource>(storedSource);
   const area = areas.find((candidate) => candidate.id === areaId);
 
-  if (!hasLoaded) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading entertainment area"
-        className="flex min-h-64 items-center justify-center"
-      >
-        <Loader2
-          aria-hidden
-          className="size-8 animate-spin text-muted-foreground"
-        />
-      </div>
-    );
+  if (loadState !== "ready") {
+    return <AreaLoadStatus state={loadState} />;
   }
 
   if (!area) {

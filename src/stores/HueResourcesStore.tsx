@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { create } from "zustand";
 import {
   deriveGroupedLayout,
@@ -828,7 +829,10 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
           });
           return [] as HueRoom[];
         }),
-        invoke<HueZone[]>("get-hue-zones").catch(() => [] as HueZone[]),
+        invoke<HueZone[]>("get-hue-zones").catch(() => {
+          set({ error: "Couldn’t load zones. Check your bridge connection." });
+          return [];
+        }),
         invoke<HueScene[]>("get-hue-scenes").catch(() => [] as HueScene[]),
         get().loadLights(),
         get().loadHomeName(),
@@ -1144,7 +1148,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         ...lightIds,
         ...state.roomZones.map((roomZone) => roomZone.groupedLightId),
       ]);
-      set({ error: String(error) || "Unable to update all lights." });
+      toast.error("Couldn’t update all lights.", { description: String(error) });
       void get().loadAll();
     });
   },
@@ -1303,7 +1307,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         ...(useGroupedLight ? [roomZone.groupedLightId] : []),
         ...memberIds,
       ]);
-      set({ error: String(e) || "Unable to update room or zone." });
+      toast.error(`Couldn’t update ${roomZone.name}.`, { description: String(e) });
       void get().loadAll();
     });
   },

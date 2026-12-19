@@ -36,7 +36,7 @@ const IDLE_STATUS: HostSyncStatus = {
 
 interface EntertainmentStore {
   areas: EntertainmentAreaSummary[];
-  hasLoaded: boolean;
+  loadState: "loading" | "ready" | "failed";
   /** Lifecycle of this PC's own sync engine. */
   pcStatus: HostSyncStatus;
   /**
@@ -80,12 +80,13 @@ let loadInFlight: Promise<void> | null = null;
 
 export const useEntertainmentStore = create<EntertainmentStore>((set, get) => ({
   areas: [],
-  hasLoaded: false,
+  loadState: "loading",
   pcStatus: IDLE_STATUS,
   syncedLightIds: EMPTY_SYNCED_LIGHT_IDS,
 
   load: () => {
     if (loadInFlight) return loadInFlight;
+    if (get().loadState === "failed") set({ loadState: "loading" });
     type Ref = { rid?: string; rtype?: string };
     type Configuration = {
       id?: string;
@@ -158,13 +159,13 @@ export const useEntertainmentStore = create<EntertainmentStore>((set, get) => ({
         );
         set((current) => ({
           areas,
-          hasLoaded: true,
+          loadState: "ready",
           syncedLightIds: nextSyncedLightIds(current.syncedLightIds, areas),
         }));
       })
       .catch(() => {
-        // Non-fatal: manual controls just won't sync-lock. Retried on the
-        // next explicit load.
+        // Keep the last good areas and sync locks during a failed refresh.
+        if (get().loadState !== "ready") set({ loadState: "failed" });
       })
       .finally(() => {
         loadInFlight = null;
@@ -179,7 +180,7 @@ export const useEntertainmentStore = create<EntertainmentStore>((set, get) => ({
     if (relevant.length === 0) return;
     const known = new Set(get().areas.map((area) => area.id));
     if (
-      get().hasLoaded &&
+      get().loadState === "ready" &&
       relevant.some(
         (update) =>
           update.eventType === "add" ||
@@ -224,7 +225,7 @@ export const useEntertainmentStore = create<EntertainmentStore>((set, get) => ({
 export const EntertainmentStoreEffects: React.FC = () => {
   useEffect(() => {
     const store = useEntertainmentStore.getState();
-    if (!store.hasLoaded) void store.load();
+    if (store.loadState !== "ready") void store.load();
     void invoke<HostSyncStatus>("get-host-sync-status")
       .then((status) => useEntertainmentStore.getState().setPcStatus(status))
       .catch(() => {

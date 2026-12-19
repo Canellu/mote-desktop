@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SyncBoxScreen } from "@/features/sync-box/SyncBoxScreen";
 import { cn } from "@/lib/utils";
+import { AreaLoadStatus } from "./AreaLoadStatus";
 import { useEntertainmentStore } from "@/stores/EntertainmentStore";
 import { useSyncBoxStore } from "@/stores/SyncBoxStore";
 import { useNavigate } from "@tanstack/react-router";
@@ -10,7 +11,6 @@ import {
   ChevronRight,
   Cuboid,
   LampDesk,
-  Loader2,
   Monitor,
   MonitorPlay,
   Music2,
@@ -29,7 +29,7 @@ const AREA_TYPE_DETAILS = {
 export const SyncHubScreen = ({ source }: { source?: "box" }) => {
   const navigate = useNavigate();
   const areas = useEntertainmentStore((store) => store.areas);
-  const hasLoaded = useEntertainmentStore((store) => store.hasLoaded);
+  const loadState = useEntertainmentStore((store) => store.loadState);
   const pcStatus = useEntertainmentStore((store) => store.pcStatus);
   const loadAreas = useEntertainmentStore((store) => store.load);
   const boxState = useSyncBoxStore((store) => store.state);
@@ -38,19 +38,8 @@ export const SyncHubScreen = ({ source }: { source?: "box" }) => {
     return <SyncBoxScreen setupOnly />;
   }
 
-  if (!hasLoaded) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading entertainment areas"
-        className="flex min-h-64 items-center justify-center"
-      >
-        <Loader2
-          aria-hidden
-          className="size-8 animate-spin text-muted-foreground"
-        />
-      </div>
-    );
+  if (loadState !== "ready") {
+    return <AreaLoadStatus state={loadState} />;
   }
 
   return (

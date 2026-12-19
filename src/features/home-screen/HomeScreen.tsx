@@ -375,7 +375,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </Card>
       )}
 
-      {roomZones.length === 0 && !isLoading ? (
+      {roomZones.length === 0 && !isLoading && !error ? (
         <p className="text-sm text-muted-foreground">
           No rooms or zones found.
         </p>
