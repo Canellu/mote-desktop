@@ -22,6 +22,7 @@ mock.module("sonner", () => ({
   toast: { error: (error: unknown) => errors.push(error) },
 }));
 mock.module("@tauri-apps/api/event", () => ({
+  emit: async () => undefined,
   listen: async () => () => undefined,
 }));
 

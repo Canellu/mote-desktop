@@ -1,3 +1,4 @@
+import { emit, listen } from "@tauri-apps/api/event";
 import {
   createContext,
   useCallback,
@@ -12,6 +13,9 @@ import { useGlobalKeyboardShortcut } from "@/hooks/useGlobalKeyboardShortcut";
 export type ThemeMode = "light" | "dark" | "system";
 export type ResolvedThemeMode = "light" | "dark";
 
+export const THEME_STORAGE_KEY = "themeMode";
+export const THEME_CHANGED_EVENT = "theme-mode-changed";
+
 export interface ThemeContextValue {
   themeMode: ThemeMode;
   resolvedThemeMode: ResolvedThemeMode;
@@ -21,18 +25,13 @@ export interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-const getInitialTheme = (): ThemeMode => {
-  const storedTheme = localStorage.getItem("themeMode");
-  if (
-    storedTheme === "light" ||
-    storedTheme === "dark" ||
-    storedTheme === "system"
-  ) {
-    return storedTheme;
-  }
+export const parseThemeMode = (value: unknown): ThemeMode | null =>
+  value === "light" || value === "dark" || value === "system" ? value : null;
 
-  return "system";
-};
+const getInitialTheme = (): ThemeMode =>
+  parseThemeMode(localStorage.getItem(THEME_STORAGE_KEY)) ?? "system";
+
+const hasTauriRuntime = () => "__TAURI_INTERNALS__" in window;
 
 const getSystemTheme = (): ResolvedThemeMode =>
   window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -40,7 +39,8 @@ const getSystemTheme = (): ResolvedThemeMode =>
 /**
  * Owns theme state: the user's choice (light/dark/system), the resolved value
  * once "system" is applied, and the side effects that mirror it onto the
- * document (the `dark` class, `color-scheme`, and localStorage). Also wires the
+ * document (the `dark` class, `color-scheme`, and localStorage) and sync it
+ * across windows (such as the prewarmed tray flyout). Also wires the
  * Cmd/Ctrl+J toggle shortcut.
  */
 export const ThemeProvider = ({
@@ -57,7 +57,7 @@ export const ThemeProvider = ({
   children: ReactNode;
   manageDocument?: boolean;
 }) => {
-  const [themeMode, setThemeMode] = useState<ThemeMode>(getInitialTheme);
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(getInitialTheme);
   const [systemThemeMode, setSystemThemeMode] =
     useState<ResolvedThemeMode>(getSystemTheme);
   const resolvedThemeMode =
@@ -73,25 +73,79 @@ export const ThemeProvider = ({
 
   useEffect(() => {
     if (!manageDocument) return;
-    if (resolvedThemeMode === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+    document.documentElement.classList.toggle(
+      "dark",
+      resolvedThemeMode === "dark",
+    );
     document.documentElement.style.colorScheme = resolvedThemeMode;
-    localStorage.setItem("themeMode", themeMode);
-  }, [resolvedThemeMode, themeMode, manageDocument]);
+  }, [resolvedThemeMode, manageDocument]);
+
+  // Keep prewarmed secondary windows (like the tray flyout) in sync when
+  // another window changes the app theme.
+  useEffect(() => {
+    if (!manageDocument) return;
+
+    const syncFromStorage = () => {
+      setThemeModeState(getInitialTheme());
+    };
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+      setThemeModeState(parseThemeMode(event.newValue) ?? "system");
+    };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) syncFromStorage();
+    };
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", syncFromStorage);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    let active = true;
+    const unlistenPromise = hasTauriRuntime()
+      ? listen<unknown>(THEME_CHANGED_EVENT, (event) => {
+          if (!active) return;
+          const next = parseThemeMode(event.payload);
+          if (next) setThemeModeState(next);
+        })
+      : null;
+
+    return () => {
+      active = false;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", syncFromStorage);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (unlistenPromise) {
+        void unlistenPromise
+          .then((unlisten) => unlisten())
+          .catch(() => undefined);
+      }
+    };
+  }, [manageDocument]);
+
+  const setThemeMode = useCallback(
+    (next: ThemeMode) => {
+      setThemeModeState(next);
+      if (!manageDocument) return;
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+      if (hasTauriRuntime()) {
+        void emit(THEME_CHANGED_EVENT, next).catch(() => undefined);
+      }
+    },
+    [manageDocument],
+  );
 
   const toggleTheme = useCallback(
     () => setThemeMode(resolvedThemeMode === "dark" ? "light" : "dark"),
-    [resolvedThemeMode],
+    [resolvedThemeMode, setThemeMode],
   );
 
   useGlobalKeyboardShortcut({ key: "j", mod: true }, toggleTheme);
 
   const value = useMemo(
     () => ({ themeMode, resolvedThemeMode, setThemeMode, toggleTheme }),
-    [themeMode, resolvedThemeMode, toggleTheme],
+    [themeMode, resolvedThemeMode, setThemeMode, toggleTheme],
   );
 
   return (

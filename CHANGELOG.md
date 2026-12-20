@@ -16,6 +16,8 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - Home now reports failed power changes and missing bridge data. Sync offers a retry when entertainment areas fail to load.
 - Fixed a crash when closing Mote Desktop while automations were active, so
   lights are restored cleanly on exit.
+- The taskbar fly-in now updates immediately when you change Mote's light, dark,
+  or system theme instead of keeping the theme from startup.
 
 ## [0.13.0] - 2026-11-23
 
