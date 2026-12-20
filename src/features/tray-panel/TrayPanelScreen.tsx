@@ -877,6 +877,11 @@ export const TrayPanelScreen = () => {
     setInstantTabs(false);
     setChosenTab(next);
   };
+  // Customizing keeps the panel's height, and its list scrolls if it needs more.
+  const setEditing = (next: boolean) => {
+    setLockedHeight(asideRef.current?.getBoundingClientRect().height ?? null);
+    setIsEditing(next);
+  };
 
   useLayoutEffect(() => {
     const aside = asideRef.current;
@@ -1203,7 +1208,11 @@ export const TrayPanelScreen = () => {
                 : FLY_OUT_TRANSITION
           }
           ref={asideRef}
-          style={{ minHeight: lockedHeight ?? undefined }}
+          style={
+            isEditing
+              ? { height: lockedHeight ?? undefined }
+              : { minHeight: lockedHeight ?? undefined }
+          }
           className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 text-foreground shadow-2xl backdrop-blur-xl"
         >
           <header
@@ -1329,7 +1338,7 @@ export const TrayPanelScreen = () => {
                         type="button"
                         size="icon-sm"
                         variant={isEditing ? "default" : "outline"}
-                        onClick={() => setIsEditing((prev) => !prev)}
+                        onClick={() => setEditing(!isEditing)}
                         aria-label={
                           isEditing ? "Done customizing" : "Customize panel"
                         }
@@ -1559,7 +1568,7 @@ export const TrayPanelScreen = () => {
                       type="button"
                       size="sm"
                       variant="secondary"
-                      onClick={() => setIsEditing(true)}
+                      onClick={() => setEditing(true)}
                     >
                       Customize panel
                     </Button>
