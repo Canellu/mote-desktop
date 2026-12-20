@@ -120,18 +120,31 @@ impl Displays {
             .applied
             .get(name)
             .filter(|entry| entry.written == current);
-        let original = previous.map_or(current, |entry| entry.original);
+        let original = previous.map_or_else(|| calibration_ramp(current), |entry| entry.original);
         let fade_from = (progress < 1.0).then(|| {
             previous
                 .and_then(|entry| entry.fade_from)
                 .unwrap_or(current)
         });
-        if previous.is_none() {
+        let untracked = previous.is_none();
+        if untracked {
             self.applied.remove(name);
         }
-        let target = adjusted_ramp(calibration_ramp(original), gains);
+        let target = adjusted_ramp(original, gains);
         let ramp = fade_from.map_or(target, |from| blend_ramp(&from, &target, progress));
         if ramps_match(&ramp, &current) {
+            // A Mote that was killed can leave the screen already showing this
+            // level. Take it over, so turning off still clears it.
+            if untracked && !ramps_match(&original, &current) {
+                self.applied.insert(
+                    name.into(),
+                    Applied {
+                        original,
+                        written: current,
+                        fade_from,
+                    },
+                );
+            }
             return true;
         }
         // Windows may return success without changing the ramp.
@@ -183,7 +196,10 @@ impl Displays {
             }
             if progress >= 1.0 {
                 return current != entry.original
-                    && (!device.write(&entry.original) || device.read() != Some(entry.original));
+                    && !(device.write(&entry.original)
+                        && device
+                            .read()
+                            .is_some_and(|read| ramps_match(&entry.original, &read)));
             }
             let from = entry.fade_from.get_or_insert(current);
             let ramp = blend_ramp(from, &entry.original, progress);
@@ -224,8 +240,9 @@ fn gains(profile: Profile) -> [f64; 3] {
 
 fn calibration_ramp(ramp: Ramp) -> Ramp {
     let linear = |index: usize, peak: u16| (index as u32 * u32::from(peak) / 255) as u16;
-    // Display filters can leave scaled straight lines behind. Keep actual calibration
-    // curves and still save the exact original ramp for relinquishing control.
+    // Display filters, and a Mote that was killed, leave scaled straight lines behind.
+    // Treat those as neutral, so turning off doesn’t bring an old tint back, and keep
+    // actual calibration curves.
     if ramp.iter().all(|channel| {
         channel
             .iter()
