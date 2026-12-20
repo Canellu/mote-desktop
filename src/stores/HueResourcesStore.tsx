@@ -362,10 +362,10 @@ const enqueueLightColorWrite = (write: PendingLightColorWrite): void => {
 const WRITE_RESYNC_RETRY_MS = 2_000;
 let writeResyncTimer: ReturnType<typeof setTimeout> | undefined;
 
-// A failed write leaves its optimistic value on screen, and only a read from
-// the bridge can correct it. The bridge is often still unreachable right after
-// the failure, so keep trying until a read succeeds.
-const resyncAfterFailedWrite = async (): Promise<void> => {
+// After a failed write or a held-back event, only a read from the bridge can
+// correct the screen. The bridge is often still unreachable right after a
+// failure, so keep trying until a read succeeds.
+const resyncFromBridge = async (): Promise<void> => {
   clearTimeout(writeResyncTimer);
   const { loadLights, loadAll } = useHueResourcesStore.getState();
   try {
@@ -373,7 +373,7 @@ const resyncAfterFailedWrite = async (): Promise<void> => {
   } catch {
     clearTimeout(writeResyncTimer);
     writeResyncTimer = setTimeout(
-      () => void resyncAfterFailedWrite(),
+      () => void resyncFromBridge(),
       WRITE_RESYNC_RETRY_MS,
     );
     return;
@@ -384,7 +384,7 @@ const resyncAfterFailedWrite = async (): Promise<void> => {
 /** `id` keeps a drag's repeated failures to one message. */
 const handleFailedWrite = (id: string, message: string, error: unknown) => {
   toast.error(message, { id: `failed-write-${id}`, description: String(error) });
-  void resyncAfterFailedWrite();
+  void resyncFromBridge();
 };
 
 const scheduleSceneEventRefresh = (loadScenes: () => Promise<void>): void => {
@@ -411,19 +411,53 @@ const restoreBrightness = (last: number | null | undefined): number =>
  * as an event confirms it (or it expires). Keyed by the resource id we control
  * (grouped_light id, or light id).
  */
-interface OptimisticLock {
-  on?: boolean;
-  brightness?: number;
-  colorMode?: "xy" | "ct";
-  xy?: [number, number];
-  mirek?: number;
-  effect?: string;
-  effectV2?: string;
+interface LockableState {
+  on: boolean;
+  brightness: number;
+  colorMode: string;
+  xy: [number, number];
+  mirek: number;
+  effect: string;
+  effectV2: string;
+}
+type IncomingState = {
+  [Field in keyof LockableState]?: LockableState[Field] | null;
+};
+interface OptimisticLock extends Partial<LockableState> {
   until: number;
   releaseOnConfirm?: boolean;
 }
 const OPTIMISTIC_LOCK_MS = 1500;
 const optimisticLocks = new Map<string, OptimisticLock>();
+
+const isLockLive = (id: string | null | undefined): boolean =>
+  id != null && Date.now() < (optimisticLocks.get(id)?.until ?? 0);
+
+// Fields (`id:field`) whose latest event a lock held back. Usually a stale
+// frame that a later event settles, but it can be a real change made elsewhere,
+// and the bridge reports a change only once.
+const heldBackFields = new Set<string>();
+let heldBackTimer: ReturnType<typeof setTimeout> | undefined;
+
+const resyncHeldBackFields = (): void => {
+  heldBackTimer = undefined;
+  if (heldBackFields.size === 0) return;
+  const lockedUntil = Math.max(
+    0,
+    ...[...optimisticLocks.values()].map((lock) => lock.until),
+  );
+  if (lockedUntil > Date.now()) {
+    heldBackTimer = setTimeout(resyncHeldBackFields, lockedUntil - Date.now());
+    return;
+  }
+  heldBackFields.clear();
+  void resyncFromBridge();
+};
+
+const holdBackField = (id: string, field: keyof LockableState): void => {
+  heldBackFields.add(`${id}:${field}`);
+  heldBackTimer ??= setTimeout(resyncHeldBackFields);
+};
 
 /** A light's restorable state, captured so a live preview can be reverted. */
 interface LightStateSnapshot {
@@ -596,84 +630,54 @@ const patchSceneLocal = (
  */
 const reconcileLock = (
   id: string | null | undefined,
-  incoming: {
-    on?: boolean | null;
-    brightness?: number | null;
-    colorMode?: string | null;
-    xy?: [number, number] | null;
-    mirek?: number | null;
-    effect?: string | null;
-    effectV2?: string | null;
-  },
-): {
-  on?: boolean | null;
-  brightness?: number | null;
-  colorMode?: string | null;
-  xy?: [number, number] | null;
-  mirek?: number | null;
-  effect?: string | null;
-  effectV2?: string | null;
-} => {
+  incoming: IncomingState,
+): IncomingState => {
   if (!id) return incoming;
-  const lock = optimisticLocks.get(id);
-  if (!lock) return incoming;
-  if (Date.now() >= lock.until) {
-    optimisticLocks.delete(id);
-    return incoming;
-  }
+  const lock = isLockLive(id) ? optimisticLocks.get(id) : undefined;
+  if (!lock) optimisticLocks.delete(id);
 
+  const locked: Partial<LockableState> = lock ?? {};
   const result = { ...incoming };
-  let confirmed = true;
-  if (lock.on !== undefined) {
-    if (incoming.on == null) confirmed = false;
-    else if (incoming.on !== lock.on) {
-      result.on = lock.on;
-      confirmed = false;
+  let matched = false;
+  let unsettled = false;
+  const settle = <Field extends keyof LockableState>(
+    field: Field,
+    isSame: (
+      held: LockableState[Field],
+      value: LockableState[Field],
+    ) => boolean = Object.is,
+  ) => {
+    const held: LockableState[Field] | undefined = locked[field];
+    const value: LockableState[Field] | null | undefined = incoming[field];
+    if (value == null) {
+      // The bridge leaves out `on` when the light was already on, so a missing
+      // one doesn't count against the fields that did arrive.
+      if (held !== undefined && field !== "on") unsettled = true;
+      return;
     }
-  }
-  if (lock.brightness !== undefined) {
-    if (incoming.brightness == null) confirmed = false;
-    else if (Math.round(incoming.brightness) !== Math.round(lock.brightness)) {
-      result.brightness = lock.brightness;
-      confirmed = false;
+    if (held === undefined || isSame(held, value)) {
+      heldBackFields.delete(`${id}:${field}`);
+      if (held !== undefined) matched = true;
+      return;
     }
+    result[field] = held;
+    unsettled = true;
+    holdBackField(id, field);
+  };
+  settle("on");
+  settle(
+    "brightness",
+    (held, value) => Math.round(held) === Math.round(value),
+  );
+  settle("colorMode");
+  settle("xy", sameXy);
+  settle("mirek");
+  settle("effect");
+  settle("effectV2");
+
+  if (matched && !unsettled && lock?.releaseOnConfirm !== false) {
+    optimisticLocks.delete(id);
   }
-  if (lock.colorMode !== undefined) {
-    if (incoming.colorMode == null) confirmed = false;
-    else if (incoming.colorMode !== lock.colorMode) {
-      result.colorMode = lock.colorMode;
-      confirmed = false;
-    }
-  }
-  if (lock.xy !== undefined) {
-    if (incoming.xy == null) confirmed = false;
-    else if (!sameXy(incoming.xy, lock.xy)) {
-      result.xy = lock.xy;
-      confirmed = false;
-    }
-  }
-  if (lock.mirek !== undefined) {
-    if (incoming.mirek == null) confirmed = false;
-    else if (incoming.mirek !== lock.mirek) {
-      result.mirek = lock.mirek;
-      confirmed = false;
-    }
-  }
-  if (lock.effect !== undefined) {
-    if (incoming.effect == null) confirmed = false;
-    else if (incoming.effect !== lock.effect) {
-      result.effect = lock.effect;
-      confirmed = false;
-    }
-  }
-  if (lock.effectV2 !== undefined) {
-    if (incoming.effectV2 == null) confirmed = false;
-    else if (incoming.effectV2 !== lock.effectV2) {
-      result.effectV2 = lock.effectV2;
-      confirmed = false;
-    }
-  }
-  if (confirmed && lock.releaseOnConfirm !== false) optimisticLocks.delete(id);
   return result;
 };
 
@@ -804,7 +808,14 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
 
   loadLights: async () => {
     const result = await invoke<HueLight[]>("get-hue-lights");
-    set({ lights: result });
+    // A read started before the user's latest change must not undo it on screen.
+    set((state) => ({
+      lights: result.map((light) =>
+        isLockLive(light.id)
+          ? (state.lights.find((current) => current.id === light.id) ?? light)
+          : light,
+      ),
+    }));
   },
 
   loadScenes: async () => {
@@ -957,8 +968,10 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
         );
         if (!change) {
           if (!light.isOn || !offByGroup.has(light.id)) return light;
-          const lock = optimisticLocks.get(light.id);
-          if (lock && Date.now() < lock.until) return light;
+          if (isLockLive(light.id)) {
+            holdBackField(light.id, "on");
+            return light;
+          }
           return { ...light, isOn: false };
         }
         const { on, brightness, colorMode, xy, mirek, effect, effectV2 } =
@@ -1014,10 +1027,7 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
 
         // No authoritative grouped event: derive from members, but never while
         // an optimistic command for this group is still settling.
-        const lock = roomZone.groupedLightId
-          ? optimisticLocks.get(roomZone.groupedLightId)
-          : undefined;
-        if (lock && Date.now() < lock.until) return roomZone;
+        if (isLockLive(roomZone.groupedLightId)) return roomZone;
         const memberChanged = roomZone.lightIds.some((id) =>
           changedLightIds.has(id),
         );

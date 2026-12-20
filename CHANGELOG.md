@@ -9,6 +9,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 - Turning a room or zone back on returns each light to its last brightness instead of 100%.
 - When a light, color or scene change fails, Mote says so and shows the real state of your lights once the bridge responds again.
+- When lights change outside Mote, such as from a switch or the Hue app, right after you changed them in Mote, Mote now shows the change. It could stay wrong for several minutes.
 - The White wheel now works like the Color wheel: click an empty spot to move linked lights, tap a light and then a spot to move just that one, and open a stack to pull one light out. On both wheels, a light you tapped now moves instead of the linked ones.
 - Scroll shadows now show when there is more to see in Settings, setup wizards, widget controls, the taskbar panel, diagnostics and release notes.
 - Feedback buttons stay visible in small windows. Faded edges show when you can scroll for more. The Entertainment Areas heading, device search hint and Sync description fit at higher zoom.
