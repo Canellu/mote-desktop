@@ -405,7 +405,7 @@ const QuickSpaceCard = ({
                         ? "bg-foreground/15 text-foreground"
                         : lit
                           ? "text-foreground/75 hover:bg-foreground/10 hover:text-foreground"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                          : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
                     )}
                   >
                     <Palette className="size-4" />
