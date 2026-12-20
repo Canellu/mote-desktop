@@ -878,8 +878,9 @@ export const TrayPanelScreen = () => {
     setChosenTab(next);
   };
   // Customizing keeps the panel's height, and its list scrolls if it needs more.
+  const [editingHeight, setEditingHeight] = useState<number | null>(null);
   const setEditing = (next: boolean) => {
-    setLockedHeight(asideRef.current?.getBoundingClientRect().height ?? null);
+    setEditingHeight(asideRef.current?.getBoundingClientRect().height ?? null);
     setIsEditing(next);
   };
 
@@ -1122,16 +1123,20 @@ export const TrayPanelScreen = () => {
           preference={preference}
           scenesExpanded={scenesExpanded}
           lightsExpanded={lightsExpanded}
-          onToggleScenes={() =>
+          // Opening or closing a list is a resize the person asked for, so
+          // the tab switch's height lock lets go.
+          onToggleScenes={() => {
+            setLockedHeight(null);
             setScenesOverrides((prev) =>
               new Map(prev).set(roomZone.id, !scenesExpanded),
-            )
-          }
-          onToggleLights={() =>
+            );
+          }}
+          onToggleLights={() => {
+            setLockedHeight(null);
             setLightsOverrides((prev) =>
               new Map(prev).set(roomZone.id, !lightsExpanded),
-            )
-          }
+            );
+          }}
           onLightPower={(light, nextOn) => setLightState(light, nextOn, null)}
           onLightBrightness={(light, pct, phase) =>
             setLightState(light, true, pct, phase)
@@ -1210,7 +1215,7 @@ export const TrayPanelScreen = () => {
           ref={asideRef}
           style={
             isEditing
-              ? { height: lockedHeight ?? undefined }
+              ? { height: editingHeight ?? undefined }
               : { minHeight: lockedHeight ?? undefined }
           }
           className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 text-foreground shadow-2xl backdrop-blur-xl"
