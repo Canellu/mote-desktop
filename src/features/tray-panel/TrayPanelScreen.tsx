@@ -1576,7 +1576,7 @@ export const TrayPanelScreen = () => {
                         <button
                           type="button"
                           onClick={openProUpgrade}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-foreground/10"
                         >
                           <Sparkles className="size-3" />
                           <span>Upgrade</span>

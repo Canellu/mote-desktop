@@ -344,7 +344,7 @@ export function TrayDisplayComfort({
                 proFeature: "display_comfort",
               }).catch(() => undefined)
             }
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-foreground/10"
           >
             <Sparkles className="size-3" />
             <span>Upgrade</span>
@@ -373,7 +373,7 @@ export function TrayDisplayComfort({
             <button
               type="button"
               onClick={openDisplaySettings}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             >
               Edit
             </button>
@@ -399,7 +399,7 @@ export function TrayDisplayComfort({
                       void control({ kind: "resume" });
                     }
                   }}
-                  className="flex h-7 items-center justify-between gap-2 rounded-lg px-2 text-xs transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+                  className="flex h-7 items-center justify-between gap-2 rounded-lg px-2 text-xs transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
                 >
                   <span className="text-foreground">{label}</span>
                   {keycap ? (
