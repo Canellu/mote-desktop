@@ -300,7 +300,10 @@ const LIGHTS_LIST_VARIANTS = {
       staggerChildren: 0.02,
     },
   },
-  collapsed: {
+  collapsed: { height: 0 },
+  // Closing has no variant for the lights, so they stay visible while the list
+  // folds over them. Fading them first left an empty gap that then dropped.
+  closing: {
     height: 0,
     transition: { height: { duration: 0.3, ease: LIST_CLOSE_EASE } },
   },
@@ -315,7 +318,6 @@ const LIGHTS_ENTRY_VARIANTS = {
   collapsed: {
     opacity: 0,
     y: -8,
-    transition: { duration: 0.16, ease: LIST_EASE },
   },
 };
 
@@ -594,7 +596,7 @@ const QuickSpaceCard = ({
                   variants={LIGHTS_LIST_VARIANTS}
                   initial="collapsed"
                   animate="open"
-                  exit="collapsed"
+                  exit="closing"
                   className="overflow-hidden"
                 >
                   <div className="flex flex-col gap-2 pt-2">
