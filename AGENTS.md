@@ -68,6 +68,14 @@ Rust is compiled by `tauri dev` / `tauri build` during normal development, so
 do not run separate `cargo` commands unless you specifically need Rust-only
 diagnostics.
 
+## Testing On Real Lights
+
+A hidden test copy of Mote is already paired with the user's Hue Bridge, so
+nobody has to press its button again. Read
+`~/.agent-builds/mote-livetest/README.md` before using it. Never pair an
+ordinary test copy: it shares the installed app's credential entry and would
+replace its key.
+
 ## Architecture
 
 The app discovers and controls Philips Hue lights through a local Hue Bridge.
