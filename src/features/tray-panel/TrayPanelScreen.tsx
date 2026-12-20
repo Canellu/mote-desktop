@@ -4,6 +4,12 @@ import { HueSyncIcon } from "@/components/HueSyncIcon";
 import { PacedSlider } from "@/components/PacedSlider";
 import { Button } from "@/components/ui/button";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -109,7 +115,8 @@ import {
   type TrayPanelConfig,
   type TraySpacePreference,
 } from "./trayPanelConfig";
-import { isTileControl, useOpenOnDoubleClick } from "./useOpenOnDoubleClick";
+import { useIgnoreSecondClick } from "./useIgnoreSecondClick";
+import { isTileControl } from "./useOpenOnDoubleClick";
 
 const TRAY_PANEL_VISIBILITY_EVENT = "tray-panel-visibility";
 
@@ -374,9 +381,11 @@ const QuickSpaceCard = ({
   const scenesAvailable = scenes.length > 0 && !fullSync;
   const hasLights = members.length > 0;
   const lightsLabel = `${members.length} ${members.length === 1 ? "light" : "lights"}`;
-  const openOnDoubleClick = useOpenOnDoubleClick(onOpen);
+  const ignoreSecondClick = useIgnoreSecondClick();
   const toggleLightsFromTile = (event: ReactMouseEvent) => {
-    if (!isTileControl(event.target)) onToggleLights();
+    if (isTileControl(event.target)) return;
+    ignoreSecondClick(event);
+    onToggleLights();
   };
   const toggleLightsFromKey = (event: ReactKeyboardEvent) => {
     if (
@@ -564,44 +573,54 @@ const QuickSpaceCard = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <section
-        aria-label={roomZone.name}
-        onClick={openOnDoubleClick}
-        className="flex flex-col"
-      >
-        {card}
-        <div className="ml-4 flex flex-col border-l border-border/80 pl-2">
-          <AnimatePresence initial={false}>
-            {hasLights && lightsExpanded && (
-              <motion.div
-                key="lights"
-                variants={LIGHTS_LIST_VARIANTS}
-                initial="collapsed"
-                animate="open"
-                exit="collapsed"
-                className="overflow-hidden"
-              >
-                <div className="flex flex-col gap-2 pt-2">
-                  {members.map((light) => (
-                    <motion.div key={light.id} variants={LIGHTS_ENTRY_VARIANTS}>
-                      <QuickLightCard
-                        light={light}
-                        synced={syncedLightIds.has(light.id)}
-                        showBrightness={preference.showBrightness}
-                        hueEventRevision={hueEventRevision}
-                        onTogglePower={(nextOn) => onLightPower(light, nextOn)}
-                        onBrightness={(pct, phase) =>
-                          onLightBrightness(light, pct, phase)
-                        }
-                      />
-                    </motion.div>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </section>
+      <ContextMenu>
+        <ContextMenuTrigger
+          render={
+            <section aria-label={roomZone.name} className="flex flex-col" />
+          }
+        >
+          {card}
+          <div className="ml-4 flex flex-col border-l border-border/80 pl-2">
+            <AnimatePresence initial={false}>
+              {hasLights && lightsExpanded && (
+                <motion.div
+                  key="lights"
+                  variants={LIGHTS_LIST_VARIANTS}
+                  initial="collapsed"
+                  animate="open"
+                  exit="collapsed"
+                  className="overflow-hidden"
+                >
+                  <div className="flex flex-col gap-2 pt-2">
+                    {members.map((light) => (
+                      <motion.div
+                        key={light.id}
+                        variants={LIGHTS_ENTRY_VARIANTS}
+                      >
+                        <QuickLightCard
+                          light={light}
+                          synced={syncedLightIds.has(light.id)}
+                          showBrightness={preference.showBrightness}
+                          hueEventRevision={hueEventRevision}
+                          onTogglePower={(nextOn) =>
+                            onLightPower(light, nextOn)
+                          }
+                          onBrightness={(pct, phase) =>
+                            onLightBrightness(light, pct, phase)
+                          }
+                        />
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem onClick={onOpen}>Open in Mote</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
     </MotionConfig>
   );
 };

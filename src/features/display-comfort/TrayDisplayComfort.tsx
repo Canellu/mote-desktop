@@ -143,7 +143,7 @@ export function TrayDisplayComfort({
     <div className="flex flex-col gap-2.5">
       <section
         aria-label="Screen comfort"
-        onClick={openOnDoubleClick}
+        {...openOnDoubleClick}
         className="flex select-none flex-col gap-3 rounded-xl border border-border/70 bg-card/85 px-3 py-3 shadow-xs"
       >
         <div className="flex items-center gap-2">
@@ -331,7 +331,7 @@ export function TrayDisplayComfort({
       {status.scheduled && (
         <section
           aria-label="Screen shortcuts"
-          onClick={openOnDoubleClick}
+          {...openOnDoubleClick}
           className="flex select-none flex-col gap-1.5 rounded-xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2 pb-0.5">

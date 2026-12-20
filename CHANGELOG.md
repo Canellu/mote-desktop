@@ -10,9 +10,9 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - **Taskbar icon styles and faster fly-in navigation.** In the taskbar fly-in's
   Customize mode, click the header icon to switch Mote's taskbar icon between
   the Mote logo, a monochrome system light bulb that follows your Windows
-  taskbar theme, or Lumi the mascot. Double-click any room or zone tile in the
-  fly-in to jump straight to it in Mote, or double-click the header to open
-  Mote Desktop.
+  taskbar theme, or Lumi the mascot. Right-click any room or zone in the
+  fly-in and pick "Open in Mote" to jump straight to it, or double-click the
+  header to open Mote Desktop.
 - **Control each light from the taskbar fly-in.** Click a room or zone
   to list its lights, then switch or dim them one by one. Scenes now open from
   the palette button. With Pro, Customize now has one "Show right away"
