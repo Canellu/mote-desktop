@@ -289,14 +289,14 @@ const LIGHTS_LIST_VARIANTS = {
   open: {
     height: "auto",
     transition: {
-      height: { duration: 0.5, ease: EXPAND_EASE },
-      delayChildren: 0.12,
-      staggerChildren: 0.035,
+      height: { duration: 0.3, ease: EXPAND_EASE },
+      delayChildren: 0.05,
+      staggerChildren: 0.02,
     },
   },
   collapsed: {
     height: 0,
-    transition: { height: { duration: 0.42, ease: EXPAND_EASE } },
+    transition: { height: { duration: 0.24, ease: EXPAND_EASE } },
   },
 };
 
@@ -304,12 +304,12 @@ const LIGHTS_ENTRY_VARIANTS = {
   open: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.28, ease: EXPAND_EASE },
+    transition: { duration: 0.2, ease: EXPAND_EASE },
   },
   collapsed: {
     opacity: 0,
     y: -8,
-    transition: { duration: 0.3, ease: EXPAND_EASE },
+    transition: { duration: 0.16, ease: EXPAND_EASE },
   },
 };
 
