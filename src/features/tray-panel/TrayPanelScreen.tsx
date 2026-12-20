@@ -297,7 +297,7 @@ const LIST_CLOSE_EASE = [0.4, 0, 0.2, 1] as const;
 // Longer lists get a little more time so a short and a long list feel alike,
 // without long ones dragging.
 const lightsListSeconds = (count: number) =>
-  Math.min(0.35, 0.2 + (count - 1) * 0.03);
+  Math.min(0.42, 0.25 + (count - 1) * 0.035);
 
 const LIGHTS_LIST_VARIANTS = {
   open: (seconds: number) => ({
