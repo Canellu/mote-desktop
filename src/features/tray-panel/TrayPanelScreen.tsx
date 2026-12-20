@@ -67,8 +67,8 @@ import {
   EyeOff,
   GripVertical,
   Lightbulb,
-  ListTree,
   Loader2,
+  type LucideIcon,
   Palette,
   Pencil,
   Power,
@@ -101,7 +101,6 @@ import {
   resolveOrderedSpaces,
   saveTrayPanelConfig,
   type TrayPanelConfig,
-  type TraySceneDisplayMode,
   type TraySpacePreference,
 } from "./trayPanelConfig";
 
@@ -292,13 +291,6 @@ const QuickSpaceCard = ({
   const pct = brightness ?? 0;
 
   const scenesAvailable = scenes.length > 0 && !fullSync;
-  const showScenesButton =
-    scenesAvailable && preference.scenesMode === "expandable";
-  const showScenesTray =
-    scenesAvailable &&
-    (preference.scenesMode === "always" ||
-      (preference.scenesMode === "expandable" && scenesExpanded));
-
   const hasLights = members.length > 0;
   const lightsLabel = `${members.length} ${members.length === 1 ? "light" : "lights"}`;
   const toggleLightsFromTile = (event: ReactMouseEvent) => {
@@ -398,7 +390,7 @@ const QuickSpaceCard = ({
             </p>
           </div>
 
-          {showScenesButton && (
+          {scenesAvailable && (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -463,7 +455,7 @@ const QuickSpaceCard = ({
       </div>
 
       <AnimatePresence initial={false}>
-        {showScenesTray && (
+        {scenesAvailable && scenesExpanded && (
           <motion.div
             key="scenes"
             initial={{ height: 0, opacity: 0 }}
@@ -543,14 +535,32 @@ interface SortableSpaceRowProps {
   onSelectFree: () => void;
 }
 
-const SCENE_MODE_OPTIONS: Array<{
-  value: TraySceneDisplayMode;
+const RevealToggle = ({
+  icon: Icon,
+  label,
+  pressed,
+  onToggle,
+}: {
+  icon: LucideIcon;
   label: string;
-}> = [
-  { value: "expandable", label: "Expand" },
-  { value: "always", label: "Always" },
-  { value: "hidden", label: "Off" },
-];
+  pressed: boolean;
+  onToggle: () => void;
+}) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    aria-pressed={pressed}
+    className={cn(
+      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+      pressed
+        ? "border-foreground/25 bg-foreground/10 text-foreground"
+        : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground",
+    )}
+  >
+    <Icon className="size-3" />
+    <span>{label}</span>
+  </button>
+);
 
 const SortableSpaceRow = ({
   roomZone,
@@ -670,64 +680,44 @@ const SortableSpaceRow = ({
       </div>
 
       {hasPro && preference.visible && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 pl-1">
-          <button
-            type="button"
-            onClick={() =>
-              onUpdate({ showBrightness: !preference.showBrightness })
-            }
-            aria-pressed={preference.showBrightness}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
-              preference.showBrightness
-                ? "border-foreground/25 bg-foreground/10 text-foreground"
-                : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground",
+        <div
+          role="group"
+          aria-label={`Show right away in ${roomZone.name}`}
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 pl-1"
+        >
+          <span className="text-[11px] text-muted-foreground">
+            Show right away
+          </span>
+          <div className="flex items-center gap-1">
+            <RevealToggle
+              icon={SlidersHorizontal}
+              label="Slider"
+              pressed={preference.showBrightness}
+              onToggle={() =>
+                onUpdate({ showBrightness: !preference.showBrightness })
+              }
+            />
+            {hasScenes && (
+              <RevealToggle
+                icon={Palette}
+                label="Scenes"
+                pressed={preference.scenesOpen}
+                onToggle={() =>
+                  onUpdate({ scenesOpen: !preference.scenesOpen })
+                }
+              />
             )}
-          >
-            <SlidersHorizontal className="size-3" />
-            <span>Slider</span>
-          </button>
-
-          {hasLights && (
-            <button
-              type="button"
-              onClick={() => onUpdate({ lightsOpen: !preference.lightsOpen })}
-              aria-pressed={preference.lightsOpen}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
-                preference.lightsOpen
-                  ? "border-foreground/25 bg-foreground/10 text-foreground"
-                  : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <ListTree className="size-3" />
-              <span>Lights open</span>
-            </button>
-          )}
-
-          {hasScenes && (
-            <div className="inline-flex items-center rounded-md border border-border/70 bg-muted/40 p-0.5">
-              {SCENE_MODE_OPTIONS.map((option) => {
-                const selected = preference.scenesMode === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => onUpdate({ scenesMode: option.value })}
-                    aria-pressed={selected}
-                    className={cn(
-                      "rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors",
-                      selected
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            {hasLights && (
+              <RevealToggle
+                icon={Lightbulb}
+                label="Lights"
+                pressed={preference.lightsOpen}
+                onToggle={() =>
+                  onUpdate({ lightsOpen: !preference.lightsOpen })
+                }
+              />
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -747,10 +737,10 @@ export const TrayPanelScreen = () => {
   const [config, setConfig] = useState<TrayPanelConfig>(() =>
     loadTrayPanelConfig(),
   );
-  const [expandedSpaceIds, setExpandedSpaceIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  // Lights opened or closed by hand; each open starts from the saved defaults.
+  // Opened or closed by hand; each open starts from the saved defaults.
+  const [scenesOverrides, setScenesOverrides] = useState<
+    ReadonlyMap<string, boolean>
+  >(() => new Map());
   const [lightsOverrides, setLightsOverrides] = useState<
     ReadonlyMap<string, boolean>
   >(() => new Map());
@@ -806,6 +796,7 @@ export const TrayPanelScreen = () => {
         setAnchor(nextAnchor);
         setIsVisible(open);
         if (open) {
+          setScenesOverrides(new Map());
           setLightsOverrides(new Map());
           void loadAll();
         } else {
@@ -911,15 +902,6 @@ export const TrayPanelScreen = () => {
     [lights],
   );
 
-  const toggleExpanded = (id: string) => {
-    setExpandedSpaceIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const handleDragEnd = (event: DragEndEvent) => {
     if (!hasPro) return;
     const { active, over } = event;
@@ -941,6 +923,13 @@ export const TrayPanelScreen = () => {
     patch: Partial<TraySpacePreference>,
   ) => {
     if (!hasPro) return;
+    const withoutSpace = (prev: ReadonlyMap<string, boolean>) => {
+      const next = new Map(prev);
+      next.delete(spaceId);
+      return next;
+    };
+    if (patch.scenesOpen !== undefined) setScenesOverrides(withoutSpace);
+    if (patch.lightsOpen !== undefined) setLightsOverrides(withoutSpace);
     updateConfig((prev) => ({
       ...prev,
       spaces: {
@@ -962,6 +951,8 @@ export const TrayPanelScreen = () => {
       const preference = hasPro
         ? getSpacePreference(config, roomZone.id)
         : DEFAULT_SPACE_PREFERENCE;
+      const scenesExpanded =
+        scenesOverrides.get(roomZone.id) ?? preference.scenesOpen;
       const lightsExpanded =
         lightsOverrides.get(roomZone.id) ?? preference.lightsOpen;
       return (
@@ -973,9 +964,13 @@ export const TrayPanelScreen = () => {
           syncedLightIds={syncedLightIds}
           hueEventRevision={hueEventRevision}
           preference={preference}
-          scenesExpanded={expandedSpaceIds.has(roomZone.id)}
+          scenesExpanded={scenesExpanded}
           lightsExpanded={lightsExpanded}
-          onToggleScenes={() => toggleExpanded(roomZone.id)}
+          onToggleScenes={() =>
+            setScenesOverrides((prev) =>
+              new Map(prev).set(roomZone.id, !scenesExpanded),
+            )
+          }
           onToggleLights={() =>
             setLightsOverrides((prev) =>
               new Map(prev).set(roomZone.id, !lightsExpanded),

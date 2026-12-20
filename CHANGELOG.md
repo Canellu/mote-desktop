@@ -15,7 +15,8 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
   Mote Desktop.
 - **Control each light from the taskbar fly-in.** Click a room or zone
   to list its lights, then switch or dim them one by one. Scenes now open from
-  the palette button. With Pro, Customize can keep a space's lights open.
+  the palette button. With Pro, Customize now has one "Show right away"
+  row per space to pick what is open from the start: slider, scenes or lights.
 
 ### Fixes
 

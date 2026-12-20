@@ -2,12 +2,11 @@ import type { HueRoomZone } from "@/types/hue";
 
 const STORAGE_KEY = "mote-tray-panel-config";
 
-export type TraySceneDisplayMode = "expandable" | "always" | "hidden";
-
 export interface TraySpacePreference {
   visible: boolean;
   showBrightness: boolean;
-  scenesMode: TraySceneDisplayMode;
+  /** The space's scenes start open when the panel opens. */
+  scenesOpen: boolean;
   /** The lights listed under this space start open when the panel opens. */
   lightsOpen: boolean;
 }
@@ -24,7 +23,7 @@ export interface TrayPanelConfig {
 export const DEFAULT_SPACE_PREFERENCE: TraySpacePreference = {
   visible: true,
   showBrightness: true,
-  scenesMode: "expandable",
+  scenesOpen: false,
   lightsOpen: false,
 };
 
@@ -32,9 +31,6 @@ export const EMPTY_TRAY_PANEL_CONFIG: TrayPanelConfig = {
   order: [],
   spaces: {},
 };
-
-const isSceneMode = (value: unknown): value is TraySceneDisplayMode =>
-  value === "expandable" || value === "always" || value === "hidden";
 
 export const loadTrayPanelConfig = (): TrayPanelConfig => {
   try {
@@ -53,7 +49,12 @@ export const loadTrayPanelConfig = (): TrayPanelConfig => {
         if (typeof entry.showBrightness === "boolean") {
           clean.showBrightness = entry.showBrightness;
         }
-        if (isSceneMode(entry.scenesMode)) clean.scenesMode = entry.scenesMode;
+        if (typeof entry.scenesOpen === "boolean") {
+          clean.scenesOpen = entry.scenesOpen;
+        } else if ("scenesMode" in entry && entry.scenesMode === "always") {
+          // 0.13.1 stored "expandable", "always" or "hidden" here.
+          clean.scenesOpen = true;
+        }
         if (typeof entry.lightsOpen === "boolean") {
           clean.lightsOpen = entry.lightsOpen;
         }
