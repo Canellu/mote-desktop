@@ -1417,7 +1417,7 @@ export const TrayPanelScreen = () => {
               <div
                 role="tablist"
                 aria-label="Panel sections"
-                className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-0.5"
+                className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-foreground/6 p-0.5"
               >
                 {TRAY_TABS.map(({ id, label, Icon }) => {
                   const active = tab === id;
@@ -1444,7 +1444,7 @@ export const TrayPanelScreen = () => {
                               ? { duration: 0 }
                               : TAB_PILL_TRANSITION
                           }
-                          className="absolute inset-0 rounded-md bg-background shadow-xs dark:bg-card"
+                          className="absolute inset-0 rounded-md bg-background shadow-sm ring-1 ring-foreground/10 dark:bg-foreground/15"
                         />
                       )}
                       <span className="relative inline-flex items-center gap-1.5">
