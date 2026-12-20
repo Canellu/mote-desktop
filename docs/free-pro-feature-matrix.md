@@ -227,6 +227,7 @@ automatically when it passes.
 
 | Product area                                             | Tier                                   | Capability                |
 | -------------------------------------------------------- | -------------------------------------- | ------------------------- |
+| Windows display comfort (warmth, brightness, sunrise/sunset schedule, shortcuts, and Hue automation links) | Pro                                    | `display_comfort`         |
 | Combined multi-bridge dashboard and cross-bridge control | Pro                                    | `multi_bridge_control`    |
 | Personal Hue cloud control                               | Pro                                    | `personal_remote_control` |
 | Personal cloud settings sync                             | Pro while operating cost remains small | `personal_cloud_settings` |

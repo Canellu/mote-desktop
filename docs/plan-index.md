@@ -1,6 +1,6 @@
 # Plan index
 
-Last reviewed: **2026-11-27**.
+Last reviewed: **2026-12-01**.
 
 The product name is **Mote Desktop**, the publisher display name is **Anton
 Vo**, the permanent application identifier is `com.motedesktop.mote`, and
@@ -38,12 +38,21 @@ fallback shortlist is recorded in the Microsoft Store release plan.
 
 ## Deferred features
 
-- **Windows display controls.** Once Mote Home's LightBulb replacement is
-  working, plan a version ready to ship in Mote Desktop. Bring over manual
-  screen warmth and brightness controls and the day/night schedule that follows
-  local sunrise and sunset. Design the display controls to work together with
-  Philips Hue lighting. Decide during planning whether to split the feature
-  between Free and Pro or make it Pro-only.
+- **Display comfort (Mote Pro).** Port Mote Home's built-in Windows display
+  controls to Mote Desktop as a **Pro** feature (`display_comfort` in
+  [Free, Pro, and Household feature matrix](./free-pro-feature-matrix.md)).
+  Bring over manual screen warmth and brightness controls, the day/night
+  schedule following local sunrise and sunset (or fixed hours), live cycle
+  preview, display shortcuts, wide-color SDR support, and opt-in links to
+  existing Philips Hue automations. For conflicts (Windows Night light,
+  LightBulb, f.lux, HDR, or anything else blocking Display comfort from
+  applying), show a clear generic warning instead of terminating third-party
+  apps.
+- **Hue zones inside room screens.** Optional setting/choice to show related
+  Hue zones inside a room screen (between scenes and lights), kept easy to
+  toggle since official Hue keeps rooms and zones separate. Allow users to
+  correct and edit which zones appear in a room rather than relying solely on
+  automatic light-membership matching.
 
 ## Boundaries that prevent duplicate work
 
