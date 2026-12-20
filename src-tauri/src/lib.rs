@@ -197,6 +197,9 @@ pub fn run() {
             tray_panel::tray_panel_ready,
             tray_panel::hide_tray_panel,
             tray_panel::open_main_from_tray_panel,
+            tray_panel::open_tray_panel_target,
+            commands::app_settings::get_tray_icon_style,
+            commands::app_settings::set_tray_icon_style,
         ])
         .setup(|app| {
             // The trial is local, so it is known before the Store answers. Load it
@@ -222,6 +225,7 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 tray::build(app.handle())?;
+                tray::follow_taskbar_theme(app.handle());
                 tray_panel::prewarm(app.handle());
             }
 

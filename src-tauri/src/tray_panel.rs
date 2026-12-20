@@ -13,7 +13,7 @@ use tauri::{
 pub const TRAY_PANEL_LABEL: &str = "tray-panel";
 const TRAY_PANEL_VISIBILITY_EVENT: &str = "tray-panel-visibility";
 
-#[derive(Debug, Clone, Copy, Default, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HorizontalAnchor {
     Left,
@@ -21,7 +21,7 @@ pub enum HorizontalAnchor {
     Right,
 }
 
-#[derive(Debug, Clone, Copy, Default, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum VerticalAnchor {
     Top,
@@ -29,7 +29,7 @@ pub enum VerticalAnchor {
     Bottom,
 }
 
-#[derive(Debug, Clone, Copy, Default, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelAnchor {
     pub horizontal: HorizontalAnchor,
@@ -116,10 +116,7 @@ fn dismiss_on_blur(app: &AppHandle) {
         if !inner.is_open {
             return;
         }
-        if inner
-            .opened_at
-            .is_some_and(|at| at.elapsed() < OPEN_GRACE)
-        {
+        if inner.opened_at.is_some_and(|at| at.elapsed() < OPEN_GRACE) {
             return;
         }
         inner.is_open = false;
@@ -193,6 +190,7 @@ fn open_at(app: &AppHandle, click_x: i32, click_y: i32) {
     }
 
     position_window(&window, work_area, anchor);
+    raise_to_topmost(&window);
     let _ = window.show();
     let _ = window.set_focus();
     let _ = window.emit(
@@ -304,13 +302,235 @@ fn position_window(
     let _ = window.set_size(PhysicalSize::new(win_w_phys as u32, work_h_phys as u32));
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ScreenRect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+impl ScreenRect {
+    fn width(self) -> i32 {
+        (self.right - self.left).max(0)
+    }
+
+    fn height(self) -> i32 {
+        (self.bottom - self.top).max(0)
+    }
+
+    fn contains(self, x: i32, y: i32) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+
+    fn intersect(self, other: Self) -> Self {
+        Self {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        }
+    }
+}
+
+/// Computes the usable work area and slide anchor for the fly-in panel.
+///
+/// Windows' `MONITORINFO.rcWork` excludes a pinned taskbar, but equals the full
+/// monitor rect when taskbar auto-hide is enabled—even while the taskbar is
+/// currently shown on screen. When a visible taskbar occupies an edge of the
+/// monitor (more than its collapsed auto-hide trigger strip), shrink the work
+/// area so the fly-in sits cleanly beside/above the taskbar.
+fn compute_monitor_layout(
+    monitor: ScreenRect,
+    mut work: ScreenRect,
+    taskbar: Option<ScreenRect>,
+    click_x: i32,
+    click_y: i32,
+) -> ((i32, i32, i32, i32), PanelAnchor) {
+    let mon_mid_x = monitor.left + monitor.width() / 2;
+    let mon_mid_y = monitor.top + monitor.height() / 2;
+
+    let click_horizontal = if click_x < mon_mid_x {
+        HorizontalAnchor::Left
+    } else {
+        HorizontalAnchor::Right
+    };
+    let click_vertical = if click_y < mon_mid_y {
+        VerticalAnchor::Top
+    } else {
+        VerticalAnchor::Bottom
+    };
+
+    if let Some(tb) = taskbar {
+        let tb_w = tb.width();
+        let tb_h = tb.height();
+        if tb_w > 0 && tb_h > 0 {
+            let visible = tb.intersect(monitor);
+            let mon_w = monitor.width();
+            let mon_h = monitor.height();
+
+            if tb_w >= tb_h {
+                // Horizontal taskbar (top or bottom): slide from the side the
+                // tray icon sits on (right in LTR, left in RTL).
+                let vertical = if tb.top + tb_h / 2 < mon_mid_y {
+                    VerticalAnchor::Top
+                } else {
+                    VerticalAnchor::Bottom
+                };
+                let hidden_strip_max = (tb_h / 6).max(4);
+                let is_shown =
+                    visible.width() > 0 && visible.height() > hidden_strip_max && tb_h < mon_h / 2;
+                if is_shown {
+                    let mut adjusted = work;
+                    match vertical {
+                        VerticalAnchor::Top => {
+                            let edge = tb.bottom.max(monitor.top + tb_h);
+                            adjusted.top = adjusted.top.max(edge);
+                        }
+                        VerticalAnchor::Bottom => {
+                            let edge = tb.top.min(monitor.bottom - tb_h);
+                            adjusted.bottom = adjusted.bottom.min(edge);
+                        }
+                    }
+                    if adjusted.height() >= 200 {
+                        work = adjusted;
+                    }
+                }
+                return (
+                    (work.left, work.top, work.right, work.bottom),
+                    PanelAnchor {
+                        horizontal: click_horizontal,
+                        vertical,
+                    },
+                );
+            } else {
+                // Vertical taskbar (left or right): slide out from that edge,
+                // anchored vertically to whichever half the tray icon sits in.
+                let horizontal = if tb.left + tb_w / 2 < mon_mid_x {
+                    HorizontalAnchor::Left
+                } else {
+                    HorizontalAnchor::Right
+                };
+                let hidden_strip_max = (tb_w / 6).max(4);
+                let is_shown =
+                    visible.height() > 0 && visible.width() > hidden_strip_max && tb_w < mon_w / 2;
+                if is_shown {
+                    let mut adjusted = work;
+                    match horizontal {
+                        HorizontalAnchor::Left => {
+                            let edge = tb.right.max(monitor.left + tb_w);
+                            adjusted.left = adjusted.left.max(edge);
+                        }
+                        HorizontalAnchor::Right => {
+                            let edge = tb.left.min(monitor.right - tb_w);
+                            adjusted.right = adjusted.right.min(edge);
+                        }
+                    }
+                    if adjusted.width() >= 200 {
+                        work = adjusted;
+                    }
+                }
+                return (
+                    (work.left, work.top, work.right, work.bottom),
+                    PanelAnchor {
+                        horizontal,
+                        vertical: click_vertical,
+                    },
+                );
+            }
+        }
+    }
+
+    let anchor = PanelAnchor {
+        horizontal: if work.left > monitor.left {
+            HorizontalAnchor::Left
+        } else if work.right < monitor.right {
+            HorizontalAnchor::Right
+        } else {
+            click_horizontal
+        },
+        vertical: if work.top > monitor.top {
+            VerticalAnchor::Top
+        } else if work.bottom < monitor.bottom {
+            VerticalAnchor::Bottom
+        } else {
+            click_vertical
+        },
+    };
+    ((work.left, work.top, work.right, work.bottom), anchor)
+}
+
+#[cfg(target_os = "windows")]
+fn find_taskbar_rect(
+    hmon: windows_sys::Win32::Graphics::Gdi::HMONITOR,
+    monitor: ScreenRect,
+    click_x: i32,
+    click_y: i32,
+) -> Option<ScreenRect> {
+    use windows_sys::Win32::Foundation::{HWND, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetWindowRect, IsWindowVisible,
+    };
+
+    let mut fallback: Option<ScreenRect> = None;
+
+    for class_str in ["Shell_TrayWnd\0", "Shell_SecondaryTrayWnd\0"] {
+        let class_name: Vec<u16> = class_str.encode_utf16().collect();
+        let mut prev: HWND = std::ptr::null_mut();
+        loop {
+            let hwnd = unsafe {
+                FindWindowExW(
+                    std::ptr::null_mut(),
+                    prev,
+                    class_name.as_ptr(),
+                    std::ptr::null(),
+                )
+            };
+            if hwnd.is_null() {
+                break;
+            }
+            prev = hwnd;
+            if unsafe { IsWindowVisible(hwnd) } == 0 {
+                continue;
+            }
+            let mut r = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            if unsafe { GetWindowRect(hwnd, &mut r) } == 0 {
+                continue;
+            }
+            let rect = ScreenRect {
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+            };
+            if rect.contains(click_x, click_y) {
+                return Some(rect);
+            }
+            if fallback.is_none() {
+                let tb_mon = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+                let ix = rect.intersect(monitor);
+                if tb_mon == hmon && ix.width() > 0 && ix.height() > 0 {
+                    fallback = Some(rect);
+                }
+            }
+        }
+    }
+
+    fallback
+}
+
 #[cfg(target_os = "windows")]
 fn monitor_layout(x: i32, y: i32) -> (Option<(i32, i32, i32, i32)>, PanelAnchor) {
-    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Foundation::POINT;
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect};
 
     let hmon = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
     if hmon.is_null() {
@@ -322,87 +542,53 @@ fn monitor_layout(x: i32, y: i32) -> (Option<(i32, i32, i32, i32)>, PanelAnchor)
         return (None, PanelAnchor::default());
     }
 
-    let w = info.rcWork;
-    let m = info.rcMonitor;
-    let work_area = Some((w.left, w.top, w.right, w.bottom));
-    let mon_mid_x = (m.left + m.right) / 2;
-    let mon_mid_y = (m.top + m.bottom) / 2;
-
-    let click_horizontal = if x < mon_mid_x {
-        HorizontalAnchor::Left
-    } else {
-        HorizontalAnchor::Right
+    let monitor = ScreenRect {
+        left: info.rcMonitor.left,
+        top: info.rcMonitor.top,
+        right: info.rcMonitor.right,
+        bottom: info.rcMonitor.bottom,
     };
-    let click_vertical = if y < mon_mid_y {
-        VerticalAnchor::Top
-    } else {
-        VerticalAnchor::Bottom
+    let work = ScreenRect {
+        left: info.rcWork.left,
+        top: info.rcWork.top,
+        right: info.rcWork.right,
+        bottom: info.rcWork.bottom,
     };
-
-    // Detect taskbar orientation & edge from Shell_TrayWnd (handles auto-hide too).
-    let class_name: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
-    let hwnd = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
-    if !hwnd.is_null() {
-        let mut tb = RECT {
-            left: 0,
-            top: 0,
-            right: 0,
-            bottom: 0,
-        };
-        if unsafe { GetWindowRect(hwnd, &mut tb) } != 0 {
-            let tb_w = tb.right - tb.left;
-            let tb_h = tb.bottom - tb.top;
-            let anchor = if tb_w >= tb_h {
-                // Horizontal taskbar (top or bottom): slide from the side the
-                // tray icon sits on (right in LTR, left in RTL).
-                let vertical = if (tb.top + tb.bottom) / 2 < mon_mid_y {
-                    VerticalAnchor::Top
-                } else {
-                    VerticalAnchor::Bottom
-                };
-                PanelAnchor {
-                    horizontal: click_horizontal,
-                    vertical,
-                }
-            } else {
-                // Vertical taskbar (left or right): slide out from that edge,
-                // anchored vertically to whichever half the tray icon sits in.
-                let horizontal = if (tb.left + tb.right) / 2 < mon_mid_x {
-                    HorizontalAnchor::Left
-                } else {
-                    HorizontalAnchor::Right
-                };
-                PanelAnchor {
-                    horizontal,
-                    vertical: click_vertical,
-                }
-            };
-            return (work_area, anchor);
-        }
-    }
-
-    let anchor = PanelAnchor {
-        horizontal: if w.left > m.left {
-            HorizontalAnchor::Left
-        } else if w.right < m.right {
-            HorizontalAnchor::Right
-        } else {
-            click_horizontal
-        },
-        vertical: if w.top > m.top {
-            VerticalAnchor::Top
-        } else if w.bottom < m.bottom {
-            VerticalAnchor::Bottom
-        } else {
-            click_vertical
-        },
-    };
-    (work_area, anchor)
+    let taskbar = find_taskbar_rect(hmon, monitor, x, y);
+    let (work_area, anchor) = compute_monitor_layout(monitor, work, taskbar, x, y);
+    (Some(work_area), anchor)
 }
 
 #[cfg(not(target_os = "windows"))]
 fn monitor_layout(_x: i32, _y: i32) -> (Option<(i32, i32, i32, i32)>, PanelAnchor) {
     (None, PanelAnchor::default())
+}
+
+#[cfg(target_os = "windows")]
+fn raise_to_topmost(window: &WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    unsafe {
+        SetWindowPos(
+            hwnd.0 as _,
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn raise_to_topmost(window: &WebviewWindow) {
+    let _ = window.set_always_on_top(true);
 }
 
 #[cfg(target_os = "windows")]
@@ -453,4 +639,230 @@ pub fn open_main_from_tray_panel(
         let _ = app.emit_to("main", "open-pro-upgrade", feature);
     }
     Ok(())
+}
+
+#[tauri::command(rename = "open-tray-panel-target")]
+pub fn open_tray_panel_target(app: AppHandle, kind: String, id: String) -> Result<(), String> {
+    hide_immediately(&app);
+    crate::commands::widget::open_widget_target(app, kind, id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MON_1440P: ScreenRect = ScreenRect {
+        left: 0,
+        top: 0,
+        right: 2560,
+        bottom: 1440,
+    };
+
+    #[test]
+    fn pinned_bottom_taskbar_preserves_work_area() {
+        let work = ScreenRect {
+            left: 0,
+            top: 0,
+            right: 2560,
+            bottom: 1392,
+        };
+        let tb = ScreenRect {
+            left: 0,
+            top: 1392,
+            right: 2560,
+            bottom: 1440,
+        };
+        let (area, anchor) = compute_monitor_layout(MON_1440P, work, Some(tb), 2400, 1416);
+        assert_eq!(area, (0, 0, 2560, 1392));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Right,
+                vertical: VerticalAnchor::Bottom,
+            }
+        );
+    }
+
+    #[test]
+    fn autohide_bottom_taskbar_shown_reserves_taskbar_height() {
+        // Windows leaves rcWork == rcMonitor when auto-hide is enabled, even while shown.
+        let tb = ScreenRect {
+            left: 0,
+            top: 1392,
+            right: 2560,
+            bottom: 1440,
+        };
+        let (area, anchor) = compute_monitor_layout(MON_1440P, MON_1440P, Some(tb), 2400, 1416);
+        assert_eq!(area, (0, 0, 2560, 1392));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Right,
+                vertical: VerticalAnchor::Bottom,
+            }
+        );
+    }
+
+    #[test]
+    fn autohide_bottom_taskbar_mid_slide_reserves_full_height() {
+        let tb = ScreenRect {
+            left: 0,
+            top: 1404,
+            right: 2560,
+            bottom: 1452,
+        };
+        let (area, _) = compute_monitor_layout(MON_1440P, MON_1440P, Some(tb), 2400, 1420);
+        assert_eq!(area, (0, 0, 2560, 1392));
+    }
+
+    #[test]
+    fn autohide_bottom_taskbar_hidden_keeps_full_height() {
+        // Collapsed to a 2px trigger strip along the bottom edge.
+        let strip = ScreenRect {
+            left: 0,
+            top: 1438,
+            right: 2560,
+            bottom: 1486,
+        };
+        let (area, anchor) = compute_monitor_layout(MON_1440P, MON_1440P, Some(strip), 2400, 1439);
+        assert_eq!(area, (0, 0, 2560, 1440));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Right,
+                vertical: VerticalAnchor::Bottom,
+            }
+        );
+
+        // Completely off-screen.
+        let offscreen = ScreenRect {
+            left: 0,
+            top: 1440,
+            right: 2560,
+            bottom: 1488,
+        };
+        let (area, _) = compute_monitor_layout(MON_1440P, MON_1440P, Some(offscreen), 2400, 1439);
+        assert_eq!(area, (0, 0, 2560, 1440));
+    }
+
+    #[test]
+    fn autohide_top_left_right_taskbars_shown_and_hidden() {
+        // Top shown vs hidden
+        let top_shown = ScreenRect {
+            left: 0,
+            top: 0,
+            right: 2560,
+            bottom: 48,
+        };
+        let (area, anchor) =
+            compute_monitor_layout(MON_1440P, MON_1440P, Some(top_shown), 2400, 24);
+        assert_eq!(area, (0, 48, 2560, 1440));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Right,
+                vertical: VerticalAnchor::Top,
+            }
+        );
+
+        let top_hidden = ScreenRect {
+            left: 0,
+            top: -46,
+            right: 2560,
+            bottom: 2,
+        };
+        let (area, _) = compute_monitor_layout(MON_1440P, MON_1440P, Some(top_hidden), 2400, 1);
+        assert_eq!(area, (0, 0, 2560, 1440));
+
+        // Left shown vs hidden
+        let left_shown = ScreenRect {
+            left: 0,
+            top: 0,
+            right: 62,
+            bottom: 1440,
+        };
+        let (area, anchor) =
+            compute_monitor_layout(MON_1440P, MON_1440P, Some(left_shown), 30, 1300);
+        assert_eq!(area, (62, 0, 2560, 1440));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Left,
+                vertical: VerticalAnchor::Bottom,
+            }
+        );
+
+        let left_hidden = ScreenRect {
+            left: -60,
+            top: 0,
+            right: 2,
+            bottom: 1440,
+        };
+        let (area, _) = compute_monitor_layout(MON_1440P, MON_1440P, Some(left_hidden), 1, 1300);
+        assert_eq!(area, (0, 0, 2560, 1440));
+
+        // Right shown vs hidden
+        let right_shown = ScreenRect {
+            left: 2498,
+            top: 0,
+            right: 2560,
+            bottom: 1440,
+        };
+        let (area, anchor) =
+            compute_monitor_layout(MON_1440P, MON_1440P, Some(right_shown), 2530, 100);
+        assert_eq!(area, (0, 0, 2498, 1440));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Right,
+                vertical: VerticalAnchor::Top,
+            }
+        );
+
+        let right_hidden = ScreenRect {
+            left: 2558,
+            top: 0,
+            right: 2620,
+            bottom: 1440,
+        };
+        let (area, _) = compute_monitor_layout(MON_1440P, MON_1440P, Some(right_hidden), 2559, 100);
+        assert_eq!(area, (0, 0, 2560, 1440));
+    }
+
+    #[test]
+    fn secondary_monitor_with_negative_coords() {
+        let mon = ScreenRect {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        let tb = ScreenRect {
+            left: -1920,
+            top: 1032,
+            right: 0,
+            bottom: 1080,
+        };
+        let (area, anchor) = compute_monitor_layout(mon, mon, Some(tb), -120, 1056);
+        assert_eq!(area, (-1920, 0, 0, 1032));
+        assert_eq!(
+            anchor,
+            PanelAnchor {
+                horizontal: HorizontalAnchor::Right,
+                vertical: VerticalAnchor::Bottom,
+            }
+        );
+    }
+
+    #[test]
+    fn ignores_bogus_oversized_taskbar_rect() {
+        let huge = ScreenRect {
+            left: 0,
+            top: 400,
+            right: 2560,
+            bottom: 1440,
+        };
+        let (area, _) = compute_monitor_layout(MON_1440P, MON_1440P, Some(huge), 2400, 1400);
+        assert_eq!(area, (0, 0, 2560, 1440));
+    }
 }

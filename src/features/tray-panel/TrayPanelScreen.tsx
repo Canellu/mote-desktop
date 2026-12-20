@@ -1,7 +1,16 @@
 import appLogo from "@/assets/app-logo.png";
+import mascotIcon from "@/assets/mascot/moth-cel-shaded.webp";
 import { HueSyncIcon } from "@/components/HueSyncIcon";
 import { PacedSlider } from "@/components/PacedSlider";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -55,11 +64,12 @@ import { listen } from "@tauri-apps/api/event";
 import {
   Check,
   ChevronDown,
-  ExternalLink,
   Eye,
   EyeOff,
   GripVertical,
+  Lightbulb,
   Loader2,
+  Pencil,
   Power,
   RotateCcw,
   Settings,
@@ -82,6 +92,64 @@ import {
 } from "./trayPanelConfig";
 
 const TRAY_PANEL_VISIBILITY_EVENT = "tray-panel-visibility";
+
+type TrayIconStyle = "logo" | "bulb" | "mascot";
+
+const TRAY_ICON_OPTIONS: ReadonlyArray<{
+  value: TrayIconStyle;
+  label: string;
+}> = [
+  { value: "logo", label: "Mote logo" },
+  { value: "bulb", label: "System light bulb" },
+  { value: "mascot", label: "Mote mascot" },
+];
+
+const parseTrayIconStyle = (value: unknown): TrayIconStyle | null =>
+  value === "logo" || value === "bulb" || value === "mascot" ? value : null;
+
+const TrayIconGraphic = ({
+  style,
+  className = "size-6",
+}: {
+  style: TrayIconStyle;
+  className?: string;
+}) => {
+  switch (style) {
+    case "logo":
+      return (
+        <img
+          src={appLogo}
+          alt=""
+          className={cn(className, "shrink-0 rounded-md")}
+          draggable={false}
+        />
+      );
+    case "bulb":
+      return (
+        <span
+          className={cn(
+            className,
+            "flex shrink-0 items-center justify-center rounded-md text-foreground",
+          )}
+        >
+          <Lightbulb className="size-[78%]" strokeWidth={1.75} />
+        </span>
+      );
+    case "mascot":
+      return (
+        <img
+          src={mascotIcon}
+          alt=""
+          className={cn(className, "shrink-0 rounded-md object-contain")}
+          draggable={false}
+        />
+      );
+    default: {
+      const _exhaustive: never = style;
+      return _exhaustive;
+    }
+  }
+};
 
 interface PanelAnchor {
   horizontal: "left" | "right";
@@ -121,6 +189,7 @@ interface QuickSpaceCardProps {
   onBrightness: (pct: number, phase: "live" | "final") => void;
   onActivateScene: (scene: HueScene) => void;
   onToggleScenePlay: (scene: HueScene) => void;
+  onOpen: () => void;
 }
 
 const QuickSpaceCard = ({
@@ -136,6 +205,7 @@ const QuickSpaceCard = ({
   onBrightness,
   onActivateScene,
   onToggleScenePlay,
+  onOpen,
 }: QuickSpaceCardProps) => {
   const Icon = getRoomZoneIcon(roomZone.class);
   const syncedCount = members.filter((l) => syncedLightIds.has(l.id)).length;
@@ -176,11 +246,22 @@ const QuickSpaceCard = ({
     >
       <div
         className={cn(
-          "flex flex-col gap-2.5 px-3 py-2.5",
+          "flex cursor-default select-none flex-col gap-2.5 px-3 py-2.5",
           TILE_INTERACTION_TRANSITION_CLASS,
           fullSync &&
             "bg-gradient-to-r from-indigo-500/22 via-fuchsia-500/20 to-amber-500/20",
         )}
+        onDoubleClick={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest(
+              'button,input,a,[role="slider"],[role="switch"]',
+            )
+          ) {
+            return;
+          }
+          onOpen();
+        }}
         style={
           lit && tile.background
             ? ({
@@ -217,7 +298,9 @@ const QuickSpaceCard = ({
             <p
               className={cn(
                 "truncate text-[11px] leading-tight",
-                lit || fullSync ? "text-foreground/80" : "text-muted-foreground",
+                lit || fullSync
+                  ? "text-foreground/80"
+                  : "text-muted-foreground",
               )}
             >
               {fullSync
@@ -511,6 +594,7 @@ export const TrayPanelScreen = () => {
     vertical: "bottom",
   });
   const [isEditing, setIsEditing] = useState(false);
+  const [trayIconStyle, setTrayIconStyle] = useState<TrayIconStyle>("logo");
   const [config, setConfig] = useState<TrayPanelConfig>(() =>
     loadTrayPanelConfig(),
   );
@@ -544,6 +628,12 @@ export const TrayPanelScreen = () => {
   useEffect(() => {
     document.documentElement.dataset.window = "tray-panel";
     void loadAll();
+    void invoke<unknown>("get-tray-icon-style")
+      .then((value) => {
+        const parsed = parseTrayIconStyle(value);
+        if (parsed) setTrayIconStyle(parsed);
+      })
+      .catch(() => undefined);
     void invoke<TrayPanelVisibilityPayload>("tray-panel-ready")
       .then((state) => {
         setAnchor(state.anchor);
@@ -588,7 +678,9 @@ export const TrayPanelScreen = () => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isEditing]);
 
-  const updateConfig = (updater: (prev: TrayPanelConfig) => TrayPanelConfig) => {
+  const updateConfig = (
+    updater: (prev: TrayPanelConfig) => TrayPanelConfig,
+  ) => {
     setConfig((prev) => {
       const next = updater(prev);
       saveTrayPanelConfig(next);
@@ -602,7 +694,10 @@ export const TrayPanelScreen = () => {
 
   const orderedSpaces = useMemo(
     () =>
-      resolveOrderedSpaces(roomZones, hasPro ? config : EMPTY_TRAY_PANEL_CONFIG),
+      resolveOrderedSpaces(
+        roomZones,
+        hasPro ? config : EMPTY_TRAY_PANEL_CONFIG,
+      ),
     [roomZones, config, hasPro],
   );
 
@@ -735,9 +830,26 @@ export const TrayPanelScreen = () => {
           onToggleScenePlay={(scene) => {
             void activateScene(scene, "dynamic");
           }}
+          onOpen={() => {
+            void invoke("open-tray-panel-target", {
+              kind: roomZone.resourceType,
+              id: roomZone.id,
+            }).catch(() => undefined);
+          }}
         />
       );
     });
+
+  const handleSelectTrayIcon = (next: TrayIconStyle) => {
+    const previous = trayIconStyle;
+    setTrayIconStyle(next);
+    void invoke<unknown>("set-tray-icon-style", { style: next })
+      .then((value) => {
+        const parsed = parseTrayIconStyle(value);
+        if (parsed) setTrayIconStyle(parsed);
+      })
+      .catch(() => setTrayIconStyle(previous));
+  };
 
   const slideOffset = anchor.horizontal === "left" ? "-100%" : "100%";
 
@@ -779,60 +891,121 @@ export const TrayPanelScreen = () => {
           }
           className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 text-foreground shadow-2xl backdrop-blur-xl"
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3.5 py-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <img
-                src={appLogo}
-                alt=""
-                className="size-6 shrink-0 rounded-md"
-                draggable={false}
-              />
-              <div className="min-w-0">
-                <h1 className="truncate text-sm font-semibold leading-tight">
-                  {isEditing ? "Customize panel" : (homeName ?? "Mote")}
-                </h1>
-                <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                  {isEditing
-                    ? hasPro
-                      ? "Drag to reorder · toggle display"
-                      : "Choose 1 space · Pro unlocks all"
-                    : !bridgeConnected && hasLoaded
-                      ? "Bridge unreachable"
-                      : lights.length === 0 && hasLoaded
-                        ? "No lights found"
-                        : onLightCount > 0
-                          ? `${onLightCount} of ${lights.length} lights on`
-                          : "All lights off"}
-                </p>
-              </div>
+          <header
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3.5 py-3"
+            onDoubleClick={
+              !isEditing
+                ? (event) => {
+                    if (
+                      event.target instanceof Element &&
+                      event.target.closest('button,input,a,[role="menuitem"]')
+                    ) {
+                      return;
+                    }
+                    void invoke("open-main-from-tray-panel");
+                  }
+                : undefined
+            }
+          >
+            <div className="flex min-w-0 flex-1 select-none items-center gap-2.5">
+              {isEditing ? (
+                <DropdownMenu>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <DropdownMenuTrigger
+                          render={
+                            <button
+                              type="button"
+                              aria-label="Change taskbar icon"
+                              className="relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-dashed border-foreground/35 bg-muted/60 transition-all hover:border-primary/80 hover:bg-muted active:scale-95 data-[popup-open]:border-solid data-[popup-open]:border-primary data-[popup-open]:bg-primary/15 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                            />
+                          }
+                        >
+                          <TrayIconGraphic
+                            style={trayIconStyle}
+                            className="size-6"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full border border-background bg-primary text-primary-foreground shadow-xs"
+                          >
+                            <Pencil className="size-2" />
+                          </span>
+                        </DropdownMenuTrigger>
+                      }
+                    />
+                    <TooltipContent side="bottom">
+                      Change taskbar icon
+                    </TooltipContent>
+                  </Tooltip>
+                  <DropdownMenuContent
+                    side={anchor.vertical === "top" ? "bottom" : "top"}
+                    sideOffset={14}
+                    align="start"
+                    alignOffset={-14}
+                    className="min-w-48 bg-popover/95"
+                  >
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Taskbar icon</DropdownMenuLabel>
+                      {TRAY_ICON_OPTIONS.map((option) => {
+                        const selected = option.value === trayIconStyle;
+                        return (
+                          <DropdownMenuItem
+                            key={option.value}
+                            onClick={() => handleSelectTrayIcon(option.value)}
+                            className="flex items-center gap-2.5"
+                          >
+                            <TrayIconGraphic
+                              style={option.value}
+                              className="size-4"
+                            />
+                            <span className="flex-1">{option.label}</span>
+                            {selected && (
+                              <Check className="size-3.5 text-foreground" />
+                            )}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <span className="flex size-8 shrink-0 items-center justify-center">
+                  <TrayIconGraphic style={trayIconStyle} className="size-6" />
+                </span>
+              )}
+
+              <Tooltip disabled={isEditing}>
+                <TooltipTrigger
+                  render={
+                    <div className="min-w-0 flex-1 cursor-default">
+                      <h1 className="truncate text-sm font-semibold leading-tight">
+                        {isEditing ? "Customize panel" : (homeName ?? "Mote")}
+                      </h1>
+                      <p className="truncate text-[11px] leading-tight text-muted-foreground">
+                        {isEditing
+                          ? hasPro
+                            ? "Click icon · drag to reorder"
+                            : "Click icon · choose 1 space"
+                          : !bridgeConnected && hasLoaded
+                            ? "Bridge unreachable"
+                            : lights.length === 0 && hasLoaded
+                              ? "No lights found"
+                              : onLightCount > 0
+                                ? `${onLightCount} of ${lights.length} lights on`
+                                : "All lights off"}
+                      </p>
+                    </div>
+                  }
+                />
+                <TooltipContent side="bottom">
+                  Double-click to open Mote Desktop
+                </TooltipContent>
+              </Tooltip>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {!isEditing && lights.length > 0 && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant={anyLightOn ? "default" : "secondary"}
-                        onClick={() => setAllLightsState(!anyLightOn)}
-                        aria-label={
-                          anyLightOn
-                            ? "Turn all lights off"
-                            : "Turn all lights on"
-                        }
-                      >
-                        <Power className="size-3.5" />
-                      </Button>
-                    }
-                  />
-                  <TooltipContent side="bottom">
-                    {anyLightOn ? "Turn all lights off" : "Turn all lights on"}
-                  </TooltipContent>
-                </Tooltip>
-              )}
-
               {roomZones.length > 0 && (
                 <Tooltip>
                   <TooltipTrigger
@@ -860,22 +1033,48 @@ export const TrayPanelScreen = () => {
                 </Tooltip>
               )}
 
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="outline"
-                      onClick={() => void invoke("open-main-from-tray-panel")}
-                      aria-label="Open Mote"
-                    >
-                      <ExternalLink className="size-3.5" />
-                    </Button>
-                  }
-                />
-                <TooltipContent side="bottom">Open Mote</TooltipContent>
-              </Tooltip>
+              {lights.length > 0 && (
+                <div
+                  aria-hidden={isEditing || undefined}
+                  className={cn(
+                    "flex items-center gap-1.5 transition-opacity duration-150",
+                    isEditing && "pointer-events-none opacity-0",
+                  )}
+                >
+                  {roomZones.length > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="mx-1 h-4 w-px bg-border/80"
+                    />
+                  )}
+                  <Tooltip disabled={isEditing}>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant={anyLightOn ? "default" : "secondary"}
+                          disabled={isEditing}
+                          tabIndex={isEditing ? -1 : undefined}
+                          onClick={() => setAllLightsState(!anyLightOn)}
+                          aria-label={
+                            anyLightOn
+                              ? "Turn all lights off"
+                              : "Turn all lights on"
+                          }
+                        >
+                          <Power className="size-3.5" />
+                        </Button>
+                      }
+                    />
+                    <TooltipContent side="bottom">
+                      {anyLightOn
+                        ? "Turn all lights off"
+                        : "Turn all lights on"}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              )}
             </div>
           </header>
 

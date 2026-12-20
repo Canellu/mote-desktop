@@ -6,13 +6,17 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::AppHandle;
 
 use crate::commands;
+use crate::commands::app_settings::TrayIconStyle;
 use crate::services::automations::focus::{FocusStatus, Lifecycle, Phase};
 
 const TRAY_ID: &str = "main";
 const TOOLTIP: &str = "Mote Desktop";
+#[cfg(target_os = "windows")]
+const PERSONALIZE_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
-    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+    let style = commands::app_settings::tray_icon_style(app);
+    let icon = icon_for_style(style)?;
     tauri::tray::TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip(TOOLTIP)
@@ -70,28 +74,47 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
 /// overflow flyout above the taskbar.
 #[cfg(target_os = "windows")]
 fn is_click_on_taskbar(x: i32, y: i32) -> bool {
-    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetWindowRect, IsWindowVisible,
+    };
 
-    let class_name: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
-    let hwnd = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
-    if !hwnd.is_null() {
-        let mut rect = RECT {
-            left: 0,
-            top: 0,
-            right: 0,
-            bottom: 0,
-        };
-        if unsafe { GetWindowRect(hwnd, &mut rect) } != 0
-            && x >= rect.left
-            && x < rect.right
-            && y >= rect.top
-            && y < rect.bottom
-        {
-            return true;
+    for class_str in ["Shell_TrayWnd\0", "Shell_SecondaryTrayWnd\0"] {
+        let class_name: Vec<u16> = class_str.encode_utf16().collect();
+        let mut prev: HWND = std::ptr::null_mut();
+        loop {
+            let hwnd = unsafe {
+                FindWindowExW(
+                    std::ptr::null_mut(),
+                    prev,
+                    class_name.as_ptr(),
+                    std::ptr::null(),
+                )
+            };
+            if hwnd.is_null() {
+                break;
+            }
+            prev = hwnd;
+            if unsafe { IsWindowVisible(hwnd) } == 0 {
+                continue;
+            }
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            if unsafe { GetWindowRect(hwnd, &mut rect) } != 0
+                && x >= rect.left
+                && x < rect.right
+                && y >= rect.top
+                && y < rect.bottom
+            {
+                return true;
+            }
         }
     }
 
@@ -204,5 +227,125 @@ pub fn show_focus(app: &AppHandle, focus: &FocusStatus) {
     let _ = tray.set_tooltip(Some(tooltip(focus)));
     if let Ok(menu) = menu(app, focus) {
         let _ = tray.set_menu(Some(menu));
+    }
+}
+
+pub fn apply_icon(app: &AppHandle, style: TrayIconStyle) -> tauri::Result<()> {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return Ok(());
+    };
+    let icon = icon_for_style(style)?;
+    tray.set_icon(Some(icon))
+}
+
+/// Re-tints the monochrome bulb whenever Windows switches the taskbar between
+/// light and dark. Window theme events follow the separate app theme, so they
+/// miss a taskbar-only change.
+#[cfg(target_os = "windows")]
+pub fn follow_taskbar_theme(app: &AppHandle) {
+    use windows_sys::Win32::System::Registry::{
+        RegNotifyChangeKeyValue, REG_NOTIFY_CHANGE_LAST_SET,
+    };
+
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let Ok(key) = windows_registry::CURRENT_USER.open(PERSONALIZE_KEY) else {
+            return;
+        };
+        // Blocks until a value in the key is written.
+        while unsafe {
+            RegNotifyChangeKeyValue(
+                key.as_raw(),
+                0,
+                REG_NOTIFY_CHANGE_LAST_SET,
+                std::ptr::null_mut(),
+                0,
+            )
+        } == 0
+        {
+            if commands::app_settings::tray_icon_style(&app) == TrayIconStyle::Bulb {
+                let _ = apply_icon(&app, TrayIconStyle::Bulb);
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn follow_taskbar_theme(_app: &AppHandle) {}
+
+fn icon_for_style(style: TrayIconStyle) -> tauri::Result<tauri::image::Image<'static>> {
+    match style {
+        TrayIconStyle::Logo => {
+            let decoded = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+            Ok(decoded.to_owned())
+        }
+        TrayIconStyle::Mascot => {
+            let decoded =
+                tauri::image::Image::from_bytes(include_bytes!("../icons/tray-mascot.png"))?;
+            Ok(decoded.to_owned())
+        }
+        TrayIconStyle::Bulb => {
+            let decoded =
+                tauri::image::Image::from_bytes(include_bytes!("../icons/tray-bulb.png"))?;
+            let (width, height) = (decoded.width(), decoded.height());
+            let mut rgba = decoded.rgba().to_vec();
+            let rgb = if windows_taskbar_is_light() {
+                (0x1A, 0x1A, 0x1A)
+            } else {
+                (0xFF, 0xFF, 0xFF)
+            };
+            tint_monochrome_rgba(&mut rgba, rgb);
+            Ok(tauri::image::Image::new_owned(rgba, width, height))
+        }
+    }
+}
+
+fn tint_monochrome_rgba(rgba: &mut [u8], (r, g, b): (u8, u8, u8)) {
+    for px in rgba.chunks_exact_mut(4) {
+        if px[3] > 0 {
+            px[0] = r;
+            px[1] = g;
+            px[2] = b;
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn windows_taskbar_is_light() -> bool {
+    windows_registry::CURRENT_USER
+        .open(PERSONALIZE_KEY)
+        .and_then(|key| key.get_u32("SystemUsesLightTheme"))
+        .is_ok_and(|value| value == 1)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn windows_taskbar_is_light() -> bool {
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_tray_icon_style_decodes() {
+        for style in [
+            TrayIconStyle::Logo,
+            TrayIconStyle::Bulb,
+            TrayIconStyle::Mascot,
+        ] {
+            let img = icon_for_style(style).expect("icon should decode");
+            assert!(img.width() >= 32 && img.height() >= 32);
+        }
+    }
+
+    #[test]
+    fn tint_monochrome_rgba_recolors_only_opaque_pixels() {
+        let mut pixels = vec![255, 255, 255, 0, 255, 255, 255, 180, 0, 0, 0, 255];
+        tint_monochrome_rgba(&mut pixels, (0x1A, 0x1A, 0x1A));
+        assert_eq!(
+            pixels,
+            vec![255, 255, 255, 0, 0x1A, 0x1A, 0x1A, 180, 0x1A, 0x1A, 0x1A, 255]
+        );
     }
 }

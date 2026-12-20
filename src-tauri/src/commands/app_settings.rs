@@ -12,6 +12,15 @@ pub enum CloseButtonBehavior {
     MinimizeToTray,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TrayIconStyle {
+    #[default]
+    Logo,
+    Bulb,
+    Mascot,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -32,6 +41,8 @@ struct StoredAppSettings {
     /// The version the app last launched as, for the What's new entry.
     #[serde(default)]
     last_launched_version: Option<String>,
+    #[serde(default)]
+    tray_icon_style: TrayIconStyle,
 }
 
 impl Default for StoredAppSettings {
@@ -40,8 +51,31 @@ impl Default for StoredAppSettings {
             close_button_behavior: CloseButtonBehavior::Exit,
             desktop_shortcut_removed: false,
             last_launched_version: None,
+            tray_icon_style: TrayIconStyle::Logo,
         }
     }
+}
+
+pub fn tray_icon_style(app: &AppHandle) -> TrayIconStyle {
+    read_stored_settings(app)
+        .map(|settings| settings.tray_icon_style)
+        .unwrap_or_default()
+}
+
+#[tauri::command(rename = "get-tray-icon-style")]
+pub fn get_tray_icon_style(app: AppHandle) -> Result<TrayIconStyle, String> {
+    Ok(tray_icon_style(&app))
+}
+
+#[tauri::command(rename = "set-tray-icon-style")]
+pub fn set_tray_icon_style(app: AppHandle, style: TrayIconStyle) -> Result<TrayIconStyle, String> {
+    let mut settings = read_stored_settings(&app)?;
+    settings.tray_icon_style = style;
+    write_stored_settings(&app, &settings)?;
+    #[cfg(desktop)]
+    crate::tray::apply_icon(&app, style)
+        .map_err(|error| private_error("Failed to update the taskbar icon.", error))?;
+    Ok(style)
 }
 
 #[derive(Debug, Clone, Serialize)]

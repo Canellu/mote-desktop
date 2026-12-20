@@ -5,6 +5,15 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ## Unreleased
 
+### Highlights
+
+- **Taskbar icon styles and faster fly-in navigation.** In the taskbar fly-in's
+  Customize mode, click the header icon to switch Mote's taskbar icon between
+  the Mote logo, a monochrome system light bulb that follows your Windows
+  taskbar theme, or Lumi the mascot. Double-click any room or zone tile in the
+  fly-in to jump straight to it in Mote, or double-click the header to open
+  Mote Desktop.
+
 ### Fixes
 
 - Turning a room or zone back on returns each light to its last brightness instead of 100%.
@@ -16,6 +25,10 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - Home now reports failed power changes and missing bridge data. Sync offers a retry when entertainment areas fail to load.
 - Fixed a crash when closing Mote Desktop while automations were active, so
   lights are restored cleanly on exit.
+- The taskbar fly-in now sits above an auto-hidden Windows taskbar when it is
+  shown instead of overlapping it, stays put while open so controls do not
+  shift under the cursor when the taskbar slides away, and raises cleanly above
+  other always-on-top windows when opened.
 - The taskbar fly-in now updates immediately when you change Mote's light, dark,
   or system theme instead of keeping the theme from startup.
 - Kept the gap between page content and the open inspector pane consistent
