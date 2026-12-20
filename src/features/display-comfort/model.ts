@@ -15,19 +15,19 @@ type Automation = keyof typeof automationLabels;
 
 export const shortcutModes = {
   offset: {
-    title: "Shift the schedule",
+    title: "Change day and night",
     description:
-      "Day and night still change on time, but both stay warmer or dimmer by what you pressed.",
+      "Make the screen 10% dimmer now, and both day and night get 10% dimmer. The schedule keeps running.",
   },
   transition: {
-    title: "Until the next change",
+    title: "Change it for now",
     description:
-      "The screen stays at your level until day or night starts. Then the schedule takes over.",
+      "The screen goes back to your schedule the next time day or night starts.",
   },
   hold: {
-    title: "Until I reset it",
+    title: "Stop the schedule",
     description:
-      "The screen stays at your level, day and night, until you use Back to schedule.",
+      "The screen stays exactly how you set it until you choose Back to schedule.",
   },
 };
 

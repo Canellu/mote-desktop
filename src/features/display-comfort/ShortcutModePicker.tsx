@@ -14,7 +14,15 @@ export function ShortcutModePicker({
   return (
     <fieldset className="grid gap-3">
       <legend className="contents">
-        <span className="text-sm font-medium">After you press a shortcut</span>
+        <span className="grid gap-1">
+          <span className="text-sm font-medium">
+            When you use a keyboard shortcut
+          </span>
+          <span className="text-sm leading-5 text-muted-foreground">
+            Choose what happens to your schedule when a shortcut makes the
+            screen warmer, cooler, brighter or dimmer.
+          </span>
+        </span>
       </legend>
       <div className="grid gap-2 @lg:grid-cols-3">
         {MODES.map((mode) => {
