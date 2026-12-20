@@ -855,6 +855,9 @@ export const TrayPanelScreen = () => {
   const [lightsOverrides, setLightsOverrides] = useState<
     ReadonlyMap<string, boolean>
   >(() => new Map());
+  // Each opening gets fresh cards, so lists left open last time start closed
+  // instead of folding shut while the panel slides in.
+  const [openCount, setOpenCount] = useState(0);
 
   const display = useDisplayComfort();
   const reloadDisplay = display.reload;
@@ -953,6 +956,7 @@ export const TrayPanelScreen = () => {
         if (open) {
           setScenesOverrides(new Map());
           setLightsOverrides(new Map());
+          setOpenCount((count) => count + 1);
           setLockedHeight(null);
           void loadAll();
           void reloadDisplay();
@@ -1114,7 +1118,7 @@ export const TrayPanelScreen = () => {
         lightsOverrides.get(roomZone.id) ?? preference.lightsOpen;
       return (
         <QuickSpaceCard
-          key={roomZone.id}
+          key={`${roomZone.id}:${openCount}`}
           roomZone={roomZone}
           members={members}
           scenes={spaceScenes}
