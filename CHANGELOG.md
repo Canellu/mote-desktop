@@ -13,6 +13,9 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
   taskbar theme, or Lumi the mascot. Double-click any room or zone tile in the
   fly-in to jump straight to it in Mote, or double-click the header to open
   Mote Desktop.
+- **Control each light from the taskbar fly-in.** Click the arrow on a room or
+  zone to list its lights, then switch or dim them one by one. Scenes now open
+  from the palette button beside it.
 
 ### Fixes
 
