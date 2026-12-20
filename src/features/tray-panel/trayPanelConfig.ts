@@ -8,6 +8,8 @@ export interface TraySpacePreference {
   visible: boolean;
   showBrightness: boolean;
   scenesMode: TraySceneDisplayMode;
+  /** The lights listed under this space start open when the panel opens. */
+  lightsOpen: boolean;
 }
 
 export interface TrayPanelConfig {
@@ -23,6 +25,7 @@ export const DEFAULT_SPACE_PREFERENCE: TraySpacePreference = {
   visible: true,
   showBrightness: true,
   scenesMode: "expandable",
+  lightsOpen: false,
 };
 
 export const EMPTY_TRAY_PANEL_CONFIG: TrayPanelConfig = {
@@ -51,6 +54,9 @@ export const loadTrayPanelConfig = (): TrayPanelConfig => {
           clean.showBrightness = entry.showBrightness;
         }
         if (isSceneMode(entry.scenesMode)) clean.scenesMode = entry.scenesMode;
+        if (typeof entry.lightsOpen === "boolean") {
+          clean.lightsOpen = entry.lightsOpen;
+        }
         spaces[id] = clean;
       }
     }

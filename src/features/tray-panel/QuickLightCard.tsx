@@ -49,7 +49,7 @@ export const QuickLightCard = ({
     <div className="shrink-0 overflow-hidden rounded-xl border border-border/70 bg-card/85 shadow-xs">
       <div
         className={cn(
-          "flex select-none flex-col gap-2 px-2.5 py-2",
+          "flex select-none flex-col gap-2.5 px-3 py-2.5",
           TILE_INTERACTION_TRANSITION_CLASS,
         )}
         style={
@@ -64,10 +64,12 @@ export const QuickLightCard = ({
         <div className="flex items-center gap-2.5">
           <span
             className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-lg",
+              "flex size-8 shrink-0 items-center justify-center rounded-lg",
               color
                 ? "bg-foreground/10 text-foreground"
-                : "bg-muted text-muted-foreground",
+                : light.isOn && !synced
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : "bg-muted text-muted-foreground",
             )}
           >
             {synced ? (

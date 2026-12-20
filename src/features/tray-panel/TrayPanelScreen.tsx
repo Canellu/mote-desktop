@@ -63,11 +63,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   Check,
-  ChevronRight,
   Eye,
   EyeOff,
   GripVertical,
   Lightbulb,
+  ListTree,
   Loader2,
   Palette,
   Pencil,
@@ -78,8 +78,20 @@ import {
   Sparkles,
   WifiOff,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import {
+  AnimatePresence,
+  motion,
+  MotionConfig,
+  useReducedMotion,
+} from "motion/react";
+import {
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { QuickLightCard } from "./QuickLightCard";
 import {
   DEFAULT_SPACE_PREFERENCE,
@@ -173,10 +185,46 @@ const FLY_OUT_TRANSITION = {
   ease: [0.6, 0, 0.8, 0.2] as const,
 };
 
-const EXPAND_TRANSITION = {
+const SCENES_TRANSITION = {
   duration: 0.2,
   ease: [0.1, 0.9, 0.2, 1] as const,
 };
+
+const LIGHTS_EASE = [0.32, 0.72, 0, 1] as const;
+
+// Opening a room's lights eases the height open while the cards drop in.
+const LIGHTS_LIST_VARIANTS = {
+  open: {
+    height: "auto",
+    transition: {
+      height: { duration: 0.34, ease: LIGHTS_EASE },
+      staggerChildren: 0.035,
+    },
+  },
+  collapsed: {
+    height: 0,
+    transition: { height: { duration: 0.28, ease: LIGHTS_EASE } },
+  },
+};
+
+const LIGHTS_ENTRY_VARIANTS = {
+  open: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.28, ease: LIGHTS_EASE },
+  },
+  collapsed: {
+    opacity: 0,
+    y: -8,
+    transition: { duration: 0.18, ease: LIGHTS_EASE },
+  },
+};
+
+const isTileControl = (target: EventTarget) =>
+  target instanceof Element &&
+  target.closest(
+    'button,input,a,[role="slider"],[role="switch"],[data-slot="slider"]',
+  ) != null;
 
 interface QuickSpaceCardProps {
   roomZone: HueRoomZone;
@@ -201,12 +249,6 @@ interface QuickSpaceCardProps {
   onToggleScenePlay: (scene: HueScene) => void;
   onOpen: () => void;
 }
-
-const toggleId = (ids: Set<string>, id: string): Set<string> => {
-  const next = new Set(ids);
-  if (!next.delete(id)) next.add(id);
-  return next;
-};
 
 const QuickSpaceCard = ({
   roomZone,
@@ -257,41 +299,51 @@ const QuickSpaceCard = ({
     (preference.scenesMode === "always" ||
       (preference.scenesMode === "expandable" && scenesExpanded));
 
-  const showLightsButton = members.length > 0;
+  const hasLights = members.length > 0;
   const lightsLabel = `${members.length} ${members.length === 1 ? "light" : "lights"}`;
-  const headerButtonClass = (pressed: boolean) =>
-    cn(
-      "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
-      pressed
-        ? "bg-foreground/15 text-foreground"
-        : lit
-          ? "text-foreground/75 hover:bg-foreground/10 hover:text-foreground"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-    );
+  const toggleLightsFromTile = (event: ReactMouseEvent) => {
+    if (!isTileControl(event.target)) onToggleLights();
+  };
+  const toggleLightsFromKey = (event: ReactKeyboardEvent) => {
+    if (
+      event.target === event.currentTarget &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      onToggleLights();
+    }
+  };
 
   const card = (
     <div
       className={cn(
         "overflow-hidden rounded-xl border bg-card/85 shadow-xs",
         fullSync ? "border-fuchsia-400/35" : "border-border/70",
+        hasLights &&
+          (lit
+            ? "transition-[filter] duration-150 hover:brightness-[1.04]"
+            : "transition-colors hover:border-foreground/20 hover:bg-card"),
       )}
     >
       <div
+        tabIndex={hasLights ? 0 : undefined}
+        aria-expanded={hasLights ? lightsExpanded : undefined}
+        aria-label={
+          hasLights
+            ? `${lightsExpanded ? "Hide" : "Show"} ${lightsLabel} in ${roomZone.name}`
+            : undefined
+        }
+        onClick={hasLights ? toggleLightsFromTile : undefined}
+        onKeyDown={hasLights ? toggleLightsFromKey : undefined}
         className={cn(
-          "flex cursor-default select-none flex-col gap-2.5 px-3 py-2.5",
+          "flex select-none flex-col gap-2.5 px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          hasLights ? "cursor-pointer" : "cursor-default",
           TILE_INTERACTION_TRANSITION_CLASS,
           fullSync &&
             "bg-gradient-to-r from-indigo-500/22 via-fuchsia-500/20 to-amber-500/20",
         )}
         onDoubleClick={(event) => {
-          if (
-            event.target instanceof Element &&
-            event.target.closest(
-              'button,input,a,[role="slider"],[role="switch"]',
-            )
-          ) {
-            return;
-          }
+          if (isTileControl(event.target)) return;
           onOpen();
         }}
         style={
@@ -342,7 +394,7 @@ const QuickSpaceCard = ({
                     ? `${Math.round(pct)}%`
                     : "On"
                   : "Off"}
-              {showLightsButton && ` · ${lightsLabel}`}
+              {hasLights && ` · ${lightsLabel}`}
             </p>
           </div>
 
@@ -354,41 +406,22 @@ const QuickSpaceCard = ({
                     type="button"
                     onClick={onToggleScenes}
                     aria-expanded={scenesExpanded}
-                    aria-label={`Toggle scenes for ${roomZone.name}`}
-                    className={headerButtonClass(scenesExpanded)}
+                    aria-label={`${scenesExpanded ? "Hide" : "Show"} scenes for ${roomZone.name}`}
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
+                      scenesExpanded
+                        ? "bg-foreground/15 text-foreground"
+                        : lit
+                          ? "text-foreground/75 hover:bg-foreground/10 hover:text-foreground"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
                   >
                     <Palette className="size-4" />
                   </button>
                 }
               />
               <TooltipContent side="top">
-                {scenesExpanded ? "Hide scenes" : "Show scenes"}
-              </TooltipContent>
-            </Tooltip>
-          )}
-
-          {showLightsButton && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    onClick={onToggleLights}
-                    aria-expanded={lightsExpanded}
-                    aria-label={`Toggle lights in ${roomZone.name}`}
-                    className={headerButtonClass(false)}
-                  >
-                    <ChevronRight
-                      className={cn(
-                        "size-4 transition-transform duration-200",
-                        lightsExpanded && "rotate-90",
-                      )}
-                    />
-                  </button>
-                }
-              />
-              <TooltipContent side="top">
-                {lightsExpanded ? "Hide lights" : "Show lights"}
+                {scenesExpanded ? "Hide scenes" : "Scenes"}
               </TooltipContent>
             </Tooltip>
           )}
@@ -436,7 +469,7 @@ const QuickSpaceCard = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={EXPAND_TRANSITION}
+            transition={SCENES_TRANSITION}
             className="overflow-hidden"
           >
             <div className="border-t border-border/60 bg-(--widget-tray) px-2 pt-1.5 pb-1">
@@ -460,47 +493,49 @@ const QuickSpaceCard = ({
   );
 
   return (
-    <div className="flex flex-col">
-      {card}
-      <AnimatePresence initial={false}>
-        {showLightsButton && lightsExpanded && (
-          <motion.div
-            key="lights"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={EXPAND_TRANSITION}
-            className="overflow-hidden"
-          >
-            <div
-              role="group"
-              aria-label={`Lights in ${roomZone.name}`}
-              className="mt-2 ml-4 flex flex-col gap-2 border-l border-border/80 pl-2"
-            >
-              {members.map((light) => (
-                <QuickLightCard
-                  key={light.id}
-                  light={light}
-                  synced={syncedLightIds.has(light.id)}
-                  showBrightness={preference.showBrightness}
-                  hueEventRevision={hueEventRevision}
-                  onTogglePower={(nextOn) => onLightPower(light, nextOn)}
-                  onBrightness={(pct, phase) =>
-                    onLightBrightness(light, pct, phase)
-                  }
-                />
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <section aria-label={roomZone.name} className="flex flex-col">
+        {card}
+        <div className="ml-4 flex flex-col border-l border-border/80 pl-2">
+          <AnimatePresence initial={false}>
+            {hasLights && lightsExpanded && (
+              <motion.div
+                key="lights"
+                variants={LIGHTS_LIST_VARIANTS}
+                initial="collapsed"
+                animate="open"
+                exit="collapsed"
+                className="overflow-hidden"
+              >
+                <div className="flex flex-col gap-2 pt-2">
+                  {members.map((light) => (
+                    <motion.div key={light.id} variants={LIGHTS_ENTRY_VARIANTS}>
+                      <QuickLightCard
+                        light={light}
+                        synced={syncedLightIds.has(light.id)}
+                        showBrightness={preference.showBrightness}
+                        hueEventRevision={hueEventRevision}
+                        onTogglePower={(nextOn) => onLightPower(light, nextOn)}
+                        onBrightness={(pct, phase) =>
+                          onLightBrightness(light, pct, phase)
+                        }
+                      />
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </section>
+    </MotionConfig>
   );
 };
 
 interface SortableSpaceRowProps {
   roomZone: HueRoomZone;
   hasScenes: boolean;
+  hasLights: boolean;
   hasPro: boolean;
   isSelectedFree: boolean;
   preference: TraySpacePreference;
@@ -520,6 +555,7 @@ const SCENE_MODE_OPTIONS: Array<{
 const SortableSpaceRow = ({
   roomZone,
   hasScenes,
+  hasLights,
   hasPro,
   isSelectedFree,
   preference,
@@ -652,6 +688,23 @@ const SortableSpaceRow = ({
             <span>Slider</span>
           </button>
 
+          {hasLights && (
+            <button
+              type="button"
+              onClick={() => onUpdate({ lightsOpen: !preference.lightsOpen })}
+              aria-pressed={preference.lightsOpen}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+                preference.lightsOpen
+                  ? "border-foreground/25 bg-foreground/10 text-foreground"
+                  : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ListTree className="size-3" />
+              <span>Lights open</span>
+            </button>
+          )}
+
           {hasScenes && (
             <div className="inline-flex items-center rounded-md border border-border/70 bg-muted/40 p-0.5">
               {SCENE_MODE_OPTIONS.map((option) => {
@@ -694,12 +747,13 @@ export const TrayPanelScreen = () => {
   const [config, setConfig] = useState<TrayPanelConfig>(() =>
     loadTrayPanelConfig(),
   );
-  const [scenesExpandedIds, setScenesExpandedIds] = useState<Set<string>>(
+  const [expandedSpaceIds, setExpandedSpaceIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [lightsExpandedIds, setLightsExpandedIds] = useState<Set<string>>(
-    () => new Set(),
-  );
+  // Lights opened or closed by hand; each open starts from the saved defaults.
+  const [lightsOverrides, setLightsOverrides] = useState<
+    ReadonlyMap<string, boolean>
+  >(() => new Map());
 
   const roomZones = useHueResourcesStore((s) => s.roomZones);
   const lights = useHueResourcesStore((s) => s.lights);
@@ -752,6 +806,7 @@ export const TrayPanelScreen = () => {
         setAnchor(nextAnchor);
         setIsVisible(open);
         if (open) {
+          setLightsOverrides(new Map());
           void loadAll();
         } else {
           setIsEditing(false);
@@ -856,6 +911,15 @@ export const TrayPanelScreen = () => {
     [lights],
   );
 
+  const toggleExpanded = (id: string) => {
+    setExpandedSpaceIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     if (!hasPro) return;
     const { active, over } = event;
@@ -898,6 +962,8 @@ export const TrayPanelScreen = () => {
       const preference = hasPro
         ? getSpacePreference(config, roomZone.id)
         : DEFAULT_SPACE_PREFERENCE;
+      const lightsExpanded =
+        lightsOverrides.get(roomZone.id) ?? preference.lightsOpen;
       return (
         <QuickSpaceCard
           key={roomZone.id}
@@ -907,13 +973,13 @@ export const TrayPanelScreen = () => {
           syncedLightIds={syncedLightIds}
           hueEventRevision={hueEventRevision}
           preference={preference}
-          scenesExpanded={scenesExpandedIds.has(roomZone.id)}
-          lightsExpanded={lightsExpandedIds.has(roomZone.id)}
-          onToggleScenes={() =>
-            setScenesExpandedIds((prev) => toggleId(prev, roomZone.id))
-          }
+          scenesExpanded={expandedSpaceIds.has(roomZone.id)}
+          lightsExpanded={lightsExpanded}
+          onToggleScenes={() => toggleExpanded(roomZone.id)}
           onToggleLights={() =>
-            setLightsExpandedIds((prev) => toggleId(prev, roomZone.id))
+            setLightsOverrides((prev) =>
+              new Map(prev).set(roomZone.id, !lightsExpanded),
+            )
           }
           onLightPower={(light, nextOn) => setLightState(light, nextOn, null)}
           onLightBrightness={(light, pct, phase) =>
@@ -1261,6 +1327,7 @@ export const TrayPanelScreen = () => {
                             hasScenes={
                               (scenesByGroupId.get(space.id)?.length ?? 0) > 0
                             }
+                            hasLights={space.lightCount > 0}
                             hasPro={hasPro}
                             isSelectedFree={space.id === activeFreeSpaceId}
                             preference={getSpacePreference(config, space.id)}
