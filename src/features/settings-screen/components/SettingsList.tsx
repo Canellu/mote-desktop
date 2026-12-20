@@ -36,24 +36,40 @@ export const SettingsSection = ({
 }: {
   title: string;
   children: React.ReactNode;
+}) => (
+  <section className="grid grid-cols-1 gap-4">
+    <h2 className="text-base font-semibold text-foreground">{title}</h2>
+    <SettingsRows className="rounded-2xl bg-(--settings-surface) p-4 @3xl:p-5">
+      {children}
+    </SettingsRows>
+  </section>
+);
+
+/** A section's rows with a separator between each pair. */
+export const SettingsRows = ({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
 }) => {
   const rows = Children.toArray(children);
-
   return (
-    <section className="grid grid-cols-1 gap-4">
-      <h2 className="text-base font-semibold text-foreground">{title}</h2>
-      {/* A row component can render nothing (the Store update row outside a
-          Store install), which would leave its separator dangling. Hide any
-          separator that no longer sits between two rows. */}
-      <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl bg-(--settings-surface) p-4 @3xl:p-5 [&>[data-slot=separator]:is(:first-child,:last-child,:has(+[data-slot=separator]))]:hidden">
-        {rows.map((row, index) => (
-          <Fragment key={`settings-row-${index}`}>
-            {index > 0 && <Separator />}
-            {row}
-          </Fragment>
-        ))}
-      </div>
-    </section>
+    // A row component can render nothing, which would leave its separator
+    // dangling. Hide any separator that no longer sits between two rows.
+    <div
+      className={cn(
+        "grid min-w-0 grid-cols-1 gap-4 [&>[data-slot=separator]:is(:first-child,:last-child,:has(+[data-slot=separator]))]:hidden",
+        className,
+      )}
+    >
+      {rows.map((row, index) => (
+        <Fragment key={`settings-row-${index}`}>
+          {index > 0 && <Separator />}
+          {row}
+        </Fragment>
+      ))}
+    </div>
   );
 };
 

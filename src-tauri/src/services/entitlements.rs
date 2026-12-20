@@ -26,16 +26,20 @@ pub enum Capability {
     /// A second paired HDMI Sync Box, and switching to one that is not active.
     /// Everything one box does stays free.
     MultipleSyncBoxes,
+    /// Screen warmth and brightness that Mote changes by itself: the schedule,
+    /// previews, shortcuts and automation links. Setting a level by hand is free.
+    DisplayComfort,
 }
 
 impl Capability {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::MultipleBridges,
         Self::DashboardCustomLayout,
         Self::AdvancedWidgets,
         Self::GlobalShortcuts,
         Self::LocalAutomation,
         Self::MultipleSyncBoxes,
+        Self::DisplayComfort,
     ];
 
     pub const fn required_product(self) -> EntitlementProduct {
@@ -45,7 +49,8 @@ impl Capability {
             | Self::AdvancedWidgets
             | Self::GlobalShortcuts
             | Self::LocalAutomation
-            | Self::MultipleSyncBoxes => EntitlementProduct::Pro,
+            | Self::MultipleSyncBoxes
+            | Self::DisplayComfort => EntitlementProduct::Pro,
         }
     }
 }

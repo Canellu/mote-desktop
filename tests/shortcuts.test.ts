@@ -118,3 +118,32 @@ test("successive presses work without a release event; rapid duplicates are igno
   await saveShortcut(null, shortcut.id);
   expect(useShortcutStore.getState().shortcuts).toHaveLength(0);
 });
+
+test("a held display step repeats until the keys are released", async () => {
+  calls.length = 0;
+  const warmer = {
+    ...shortcut,
+    accelerator: "Alt+PAGEDOWN",
+    bridgeId: "display",
+    targetKind: "display" as const,
+    targetId: "warmer",
+    action: "activate" as const,
+  };
+  expect(validShortcut(warmer)).toBe(true);
+  expect(validShortcut({ ...warmer, targetId: "sideways" })).toBe(false);
+  await saveShortcut(warmer, warmer.id);
+  const handler = handlers.get(warmer.accelerator)!;
+  handler({ state: "Pressed" });
+  handler({ state: "Pressed" });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  handler({ state: "Released" });
+  const steps = calls.length;
+  expect(steps).toBeGreaterThan(2);
+  expect(calls[0]).toEqual([
+    "control-display-comfort",
+    { action: { kind: "adjust", adjustment: "warmer" } },
+  ]);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(calls).toHaveLength(steps);
+  await saveShortcut(null, warmer.id);
+});

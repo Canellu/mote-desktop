@@ -2,13 +2,22 @@ export interface LightShortcut {
   id: string;
   accelerator: string;
   bridgeId: string;
-  targetKind: "light" | "room" | "zone" | "scene";
+  /** "display" is a Display comfort step; `targetId` names which. */
+  targetKind: "light" | "room" | "zone" | "scene" | "display";
   targetId: string;
   targetName: string;
   action: "toggle" | "on" | "off" | "brightness" | "activate";
   brightness: number;
   enabled: boolean;
 }
+
+export const displayAdjustments = {
+  brighter: "Increase display brightness",
+  dimmer: "Decrease display brightness",
+  warmer: "Make display warmer",
+  cooler: "Make display cooler",
+  reset: "Return display to schedule",
+};
 
 // Validate structure only; the native registrar decides key support and availability.
 export function validAccelerator(value: string): boolean {
@@ -67,8 +76,10 @@ export function validShortcut(value: unknown): value is LightShortcut {
     typeof s.targetId === "string" &&
     !!s.targetId &&
     typeof s.targetName === "string" &&
-    ["light", "room", "zone", "scene"].includes(s.targetKind) &&
-    (s.targetKind === "scene"
+    ["light", "room", "zone", "scene", "display"].includes(s.targetKind) &&
+    (s.targetKind !== "display" ||
+      Object.prototype.hasOwnProperty.call(displayAdjustments, s.targetId)) &&
+    (s.targetKind === "scene" || s.targetKind === "display"
       ? s.action === "activate"
       : ["toggle", "on", "off", "brightness"].includes(s.action)) &&
     Number.isFinite(s.brightness) &&

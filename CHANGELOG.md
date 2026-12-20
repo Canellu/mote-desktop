@@ -17,6 +17,11 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
   to list its lights, then switch or dim them one by one. Scenes now open from
   the palette button. With Pro, Customize now has one "Show right away"
   row per space to pick what is open from the start: slider, scenes or lights.
+- **Display comfort.** Make your screen warmer and dimmer from the sun button on
+  Home. Setting the level by hand is free. With Pro, Mote changes it for you at
+  set times or at sunrise and sunset, shows the day as a chart you can preview,
+  and adds keyboard shortcuts and levels for your automations. While it is on,
+  the taskbar fly-in has a Display tab, and the taskbar icon's menu can pause it.
 
 ### Fixes
 

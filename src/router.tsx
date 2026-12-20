@@ -22,6 +22,7 @@ import { preloadAppSettings } from "./features/settings-screen/appSettingsCache"
 import { RoomZoneWizardRoute } from "./routes/RoomZoneWizardRoute";
 import { RootLayout } from "./routes/RootLayout";
 import { SettingsRoute } from "./routes/SettingsRoute";
+import { DisplayComfortScreen } from "./features/display-comfort/DisplayComfortScreen";
 import { CreateSceneRoute } from "./routes/CreateSceneRoute";
 import { SpaceRoute } from "./routes/SpaceRoute";
 import { SyncHubRoute } from "./routes/SyncHubRoute";
@@ -77,6 +78,12 @@ const settingsRoute = createRoute({
   // preferences open on their saved values instead of defaults.
   loader: preloadAppSettings,
   component: SettingsRoute,
+});
+
+const displayComfortRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/display-comfort",
+  component: DisplayComfortScreen,
 });
 
 const automationsRoute = createRoute({
@@ -198,6 +205,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   spaceRoute,
   settingsRoute,
+  displayComfortRoute,
   automationsRoute,
   automationWizardRoute,
   deviceDiscoveryRoute,

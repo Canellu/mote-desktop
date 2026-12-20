@@ -85,12 +85,18 @@ export const TimeField = ({
   disabled,
   ariaLabel,
   className,
+  minuteStep = MINUTE_STEP,
+  variant = "default",
+  align = "start",
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   ariaLabel: string;
   className?: string;
+  minuteStep?: 1 | 5;
+  variant?: "default" | "inline";
+  align?: "start" | "end";
 }) => {
   const format = useFormatPreferences((state) => state.timeFormat);
   const [open, setOpen] = useState(false);
@@ -107,10 +113,10 @@ export const TimeField = ({
         value: i,
         label: String(i).padStart(2, "0"),
       }));
-  // Five-minute steps, plus the current minute when it falls between them.
+  // Include the current minute when it falls between the selectable steps.
   const minuteValues = Array.from(
-    { length: 60 / MINUTE_STEP },
-    (_, i) => i * MINUTE_STEP,
+    { length: 60 / minuteStep },
+    (_, i) => i * minuteStep,
   );
   if (!minuteValues.includes(minute)) {
     minuteValues.push(minute);
@@ -133,18 +139,28 @@ export const TimeField = ({
         disabled={disabled}
         aria-label={`${ariaLabel}: ${formatClock(hour, minute, format)}`}
         className={cn(
-          "flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-medium tabular-nums whitespace-nowrap outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-popup-open:ring-[3px] data-popup-open:ring-ring/50",
-          CONTROL_SURFACE_CLASS,
+          variant === "inline"
+            ? "group inline-flex h-8 shrink-0 items-center gap-1.5 rounded-4xl border border-foreground/12 bg-[color-mix(in_oklch,var(--background),var(--foreground)_4%)] px-2.5 text-base leading-tight font-semibold tabular-nums whitespace-nowrap outline-none transition-colors hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_9%)] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-popup-open:ring-2 data-popup-open:ring-ring dark:border-foreground/10 dark:bg-input/30 dark:hover:bg-input/65"
+            : [
+                "flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-medium tabular-nums whitespace-nowrap outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-popup-open:ring-[3px] data-popup-open:ring-ring/50",
+                CONTROL_SURFACE_CLASS,
+              ],
           className,
         )}
       >
         {formatClock(hour, minute, format)}
-        <Clock className="size-3.5 text-muted-foreground" />
+        <Clock
+          className={cn(
+            "size-3.5 text-muted-foreground",
+            variant === "inline" &&
+              "opacity-80 transition-opacity group-hover:opacity-100",
+          )}
+        />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
           side="bottom"
-          align="start"
+          align={align}
           sideOffset={6}
           className="z-50"
         >

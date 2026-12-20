@@ -38,6 +38,7 @@ import {
   useEntertainmentStore,
 } from "@/stores/EntertainmentStore";
 import { useFixtureGroups } from "@/stores/FixtureGroupsStore";
+import { setPageActionsSlot } from "@/stores/PageActionsSlot";
 import { boxesForBridge, useSyncBoxStore } from "@/stores/SyncBoxStore";
 import {
   Outlet,
@@ -428,6 +429,7 @@ const ShellHeader: React.FC = () => {
 
   // Layout editing and Settings are Home-only; Space/Settings use Back instead.
   const onHome = pathname === "/";
+  const onDisplayComfort = pathname === "/display-comfort";
   const activeSpace = useActiveSpace();
   // The All lights page can be customized, but has no bridge metadata to
   // rename, no items to manage and no scenes.
@@ -483,37 +485,39 @@ const ShellHeader: React.FC = () => {
   const activeSyncArea = activeSyncAreaId
     ? entertainmentAreas.find((area) => area.id === activeSyncAreaId)
     : null;
-  const title = onDeviceDiscovery
-    ? "Add devices"
-    : onWidgetWizard
-      ? "Create widget"
-      : onAutomationWizard
-        ? "Add automation"
-        : onFocusWizard
-          ? "Create a routine"
-          : onSpacesWizard
-            ? "Create room or zone"
-            : onCreateScene
-              ? "Create scene"
-              : onEntertainmentWizard
-                ? "Create entertainment area"
-                : placementAreaId
-                  ? "Light placement"
-                  : switchDeviceId
-                    ? onMotionEditor
-                      ? "Motion sensor setup"
-                      : "Switch setup"
-                    : activeSyncArea
-                      ? activeSyncArea.name
-                      : onSync
-                        ? "Sync"
-                        : onFocus
-                          ? "Focus"
-                          : onAutomations
-                            ? automationsHeader.title
-                            : pathname === "/settings"
-                              ? "Settings"
-                              : activeSpace?.name;
+  const title = onDisplayComfort
+    ? "Display comfort"
+    : onDeviceDiscovery
+      ? "Add devices"
+      : onWidgetWizard
+        ? "Create widget"
+        : onAutomationWizard
+          ? "Add automation"
+          : onFocusWizard
+            ? "Create a routine"
+            : onSpacesWizard
+              ? "Create room or zone"
+              : onCreateScene
+                ? "Create scene"
+                : onEntertainmentWizard
+                  ? "Create entertainment area"
+                  : placementAreaId
+                    ? "Light placement"
+                    : switchDeviceId
+                      ? onMotionEditor
+                        ? "Motion sensor setup"
+                        : "Switch setup"
+                      : activeSyncArea
+                        ? activeSyncArea.name
+                        : onSync
+                          ? "Sync"
+                          : onFocus
+                            ? "Focus"
+                            : onAutomations
+                              ? automationsHeader.title
+                              : pathname === "/settings"
+                                ? "Settings"
+                                : activeSpace?.name;
   const description = onDeviceDiscovery
     ? "Discover and place Hue devices"
     : onWidgetWizard
@@ -567,7 +571,8 @@ const ShellHeader: React.FC = () => {
                 // too: pushing the parent from one would leave that child
                 // as the parent's previous entry, and Back would bounce
                 // between the two forever.
-                (onAutomations ||
+                (onDisplayComfort ||
+                    onAutomations ||
                     onFocus ||
                     onSync ||
                     onAutomationWizard ||
@@ -642,7 +647,9 @@ const ShellHeader: React.FC = () => {
       title={title}
       description={description}
       headerAction={
-        onSync ? (
+        onDisplayComfort ? (
+          <div ref={setPageActionsSlot} className="flex items-center gap-2" />
+        ) : onSync ? (
           <Button
             size="xl"
             onClick={() =>
@@ -726,6 +733,9 @@ const ShellHeader: React.FC = () => {
       onOpenFocus={() => void navigate({ to: "/focus" })}
       showAutomations={onHome}
       onOpenAutomations={() => void navigate({ to: "/automations" })}
+      onOpenDisplayComfort={
+        onHome ? () => void navigate({ to: "/display-comfort" }) : undefined
+      }
       runningAutomations={runningAutomations}
       onOpenSync={() =>
         void navigate({ to: "/sync", search: { source: undefined } })
@@ -942,12 +952,16 @@ export const RootLayout: React.FC = () => {
 
   // Double-clicking a widget control card jumps here: open the targeted
   // room/zone's Space screen. We land on the space itself (no inspector pane) —
-  // the same view you'd get tapping the space on Home. The backend only ever
-  // sends room/zone kinds, so `inspect` stays clear.
+  // the same view you'd get tapping the space on Home. The taskbar
+  // panel also opens Display comfort this way.
   useEffect(() => {
     const unlisten = listen<{ kind: string; id: string }>(
       "open-widget-target",
       (event) => {
+        if (event.payload.kind === "display") {
+          void navigate({ to: "/display-comfort" });
+          return;
+        }
         void navigate({
           to: "/space/$spaceId",
           params: { spaceId: event.payload.id },

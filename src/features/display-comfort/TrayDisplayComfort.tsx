@@ -1,0 +1,422 @@
+import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useState, type CSSProperties } from "react";
+import {
+  Keyboard,
+  Maximize2,
+  Monitor,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { displayAdjustments, shortcutLabel } from "@/features/shortcuts/model";
+import {
+  readSavedShortcuts,
+  SHORTCUTS_STORAGE_KEY,
+} from "@/features/shortcuts/store";
+import { cn } from "@/lib/utils";
+import { temperatureWheelColor } from "@/features/space-screen/utils/wheel-color";
+import { MAX_KELVIN, MIN_KELVIN } from "./cycleGeometry";
+import {
+  controlLabel,
+  isBlockingDisplayControl,
+  type DisplayAdjustment,
+  type DisplayComfortState,
+  type Profile,
+  useLiveProfile,
+} from "./model";
+import { TrayDailyCycle } from "./TrayDailyCycle";
+
+const NEUTRAL_PROFILE: Profile = { kelvin: MAX_KELVIN, brightness: 100 };
+
+const WARMTH_GRADIENT_STOPS = [0, 0.12, 0.26, 0.44, 0.62, 0.82, 0.92, 0.97, 1];
+
+const WARMTH_ON_DARK = WARMTH_GRADIENT_STOPS.map((stop) => {
+  const { r, g, b } = temperatureWheelColor(stop);
+  return `rgb(${r} ${g} ${b}) ${Math.round(stop * 100)}%`;
+}).join(", ");
+
+// The wheel's near-white upper half vanishes on a light card, so light mode
+// uses deeper versions of the same hues.
+const WARMTH_ON_LIGHT =
+  "rgb(232 140 40), rgb(240 168 48) 12%, rgb(246 196 92) 26%, rgb(250 218 140) 44%, rgb(252 232 180) 62%, rgb(240 240 232) 82%, rgb(206 232 244) 92%, rgb(176 220 244)";
+
+const WARMTH_SLIDER_STYLE: CSSProperties & Record<`--${string}`, string> = {
+  "--warmth-on-light": `linear-gradient(to right, ${WARMTH_ON_LIGHT})`,
+  "--warmth-on-dark": `linear-gradient(to right, ${WARMTH_ON_DARK})`,
+  "--slider-range-background": "transparent",
+};
+
+const WARMTH_SLIDER_CLASS =
+  "[--slider-track-background:var(--warmth-on-light)] dark:[--slider-track-background:var(--warmth-on-dark)] [&_[data-slot=slider-track]]:inset-ring [&_[data-slot=slider-track]]:inset-ring-foreground/18 dark:[&_[data-slot=slider-track]]:inset-ring-0";
+
+type ShortcutId = keyof typeof displayAdjustments;
+
+const SHORTCUT_ROWS: ReadonlyArray<{
+  id: ShortcutId;
+  label: string;
+  adjustment: DisplayAdjustment | null;
+}> = [
+  { id: "warmer", label: "Warmer", adjustment: "warmer" },
+  { id: "cooler", label: "Cooler", adjustment: "cooler" },
+  { id: "brighter", label: "Brighter", adjustment: "brighter" },
+  { id: "dimmer", label: "Dimmer", adjustment: "dimmer" },
+  { id: "reset", label: "Back to schedule", adjustment: null },
+];
+
+function singleValue(value: number | readonly number[]) {
+  return typeof value === "number" ? value : value[0];
+}
+
+function openDisplaySettings() {
+  void invoke("open-tray-panel-target", {
+    kind: "display",
+    id: "display-comfort",
+  }).catch(() => undefined);
+}
+
+function useDisplayShortcutBindings(refreshKey: boolean) {
+  const [bindings, setBindings] = useState<Partial<Record<ShortcutId, string>>>(
+    () => readBindings(),
+  );
+
+  useEffect(() => {
+    setBindings(readBindings());
+  }, [refreshKey]);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === SHORTCUTS_STORAGE_KEY) {
+        setBindings(readBindings());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  return bindings;
+}
+
+function isShortcutId(value: string): value is ShortcutId {
+  return Object.prototype.hasOwnProperty.call(displayAdjustments, value);
+}
+
+function readBindings(): Partial<Record<ShortcutId, string>> {
+  const map: Partial<Record<ShortcutId, string>> = {};
+  for (const shortcut of readSavedShortcuts()) {
+    if (shortcut.targetKind !== "display" || !shortcut.enabled) continue;
+    if (isShortcutId(shortcut.targetId)) {
+      map[shortcut.targetId] = shortcutLabel(shortcut.accelerator);
+    }
+  }
+  return map;
+}
+
+export function TrayDisplayComfort({
+  display,
+  active = true,
+}: {
+  display: DisplayComfortState;
+  active?: boolean;
+}) {
+  const { settings, status, busy, error, control, openNightLight } = display;
+  const { draft, change, clear: clearPending } = useLiveProfile(control);
+  const shortcutBindings = useDisplayShortcutBindings(active);
+
+  if (!status?.enabled) return null;
+
+  const blocking = isBlockingDisplayControl(status.control);
+  const previewing = status.control === "preview";
+  const lit = !status.paused && !blocking;
+  const profile =
+    draft ??
+    status.profile ??
+    (status.scheduled ? null : settings?.byHand) ??
+    NEUTRAL_PROFILE;
+  const chartCurrent = blocking
+    ? null
+    : status.paused && draft === null
+      ? null
+      : (draft ?? status.profile);
+  const isOverridden =
+    status.scheduled &&
+    !status.paused &&
+    (status.control === "manual" || status.control === "offset");
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <section
+        aria-label="Display comfort"
+        className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/85 px-3 py-3 shadow-xs"
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-lg",
+              lit
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            <Monitor className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-sm font-medium leading-tight">
+              Display comfort
+            </h2>
+            <p className="truncate text-[11px] leading-tight text-muted-foreground">
+              {controlLabel(status)}
+            </p>
+          </div>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Open Display comfort in Mote Desktop"
+                  onClick={openDisplaySettings}
+                >
+                  <Maximize2 className="size-3.5" />
+                </Button>
+              }
+            />
+            <TooltipContent side="bottom">Open in Mote Desktop</TooltipContent>
+          </Tooltip>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-label={
+              status.paused ? "Resume display comfort" : "Pause display comfort"
+            }
+            disabled={busy}
+            onClick={() => {
+              clearPending();
+              void control({ kind: status.paused ? "resume" : "pause" });
+            }}
+          >
+            {status.paused ? "Resume" : "Pause"}
+          </Button>
+        </div>
+
+        {settings && status.scheduled && (
+          <TrayDailyCycle
+            settings={settings}
+            sunrise={status.sunrise}
+            sunset={status.sunset}
+            twilightMinutes={status.twilightMinutes}
+            current={chartCurrent}
+            paused={status.paused && draft === null}
+            previewMinute={status.previewMinute}
+            previewing={previewing}
+            busy={busy || blocking}
+            onPreview={() => {
+              clearPending();
+              void control(
+                previewing
+                  ? { kind: "endPreview" }
+                  : { kind: "previewCycle", settings },
+              );
+            }}
+          />
+        )}
+
+        {blocking ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs"
+          >
+            <p className="leading-snug text-foreground">
+              {status.message ?? controlLabel(status)}
+            </p>
+            {(status.control === "windows" || status.control === "unknown") && (
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void openNightLight()}
+                >
+                  Open Windows settings
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 border-t border-border/50 pt-3">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">Warmth</span>
+                <span className="font-medium text-muted-foreground tabular-nums">
+                  {profile.kelvin} K
+                </span>
+              </div>
+              <Slider
+                aria-label="Display warmth"
+                getAriaValueText={(value) => `${value} kelvin`}
+                value={[profile.kelvin]}
+                min={MIN_KELVIN}
+                max={MAX_KELVIN}
+                step={50}
+                className={WARMTH_SLIDER_CLASS}
+                style={WARMTH_SLIDER_STYLE}
+                onValueChange={(value) =>
+                  void change({ ...profile, kelvin: singleValue(value) })
+                }
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">Brightness</span>
+                <span className="font-medium text-muted-foreground tabular-nums">
+                  {profile.brightness}%
+                </span>
+              </div>
+              <Slider
+                aria-label="Display brightness"
+                getAriaValueText={(value) => `${value} percent`}
+                value={[profile.brightness]}
+                min={0}
+                max={100}
+                step={1}
+                onValueChange={(value) =>
+                  void change({ ...profile, brightness: singleValue(value) })
+                }
+              />
+            </div>
+
+            {isOverridden && (
+              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                <span className="text-[11px] text-muted-foreground">
+                  {status.control === "manual"
+                    ? "Until next transition"
+                    : "Shifted from schedule"}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    clearPending();
+                    void control({ kind: "resume" });
+                  }}
+                >
+                  <RotateCcw className="size-3" />
+                  Back to schedule
+                </Button>
+              </div>
+            )}
+
+            {status.message && (
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                {status.message}
+              </p>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="text-[11px] text-(--destructive-text)">
+            {error}
+          </p>
+        )}
+      </section>
+
+      {!status.scheduled && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2">
+          <span className="text-[11px] text-muted-foreground">
+            Mote Pro changes it by time of day
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              void invoke("open-main-from-tray-panel", {
+                proFeature: "display_comfort",
+              }).catch(() => undefined)
+            }
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <Sparkles className="size-3" />
+            <span>Upgrade</span>
+          </button>
+        </div>
+      )}
+
+      {status.scheduled && (
+        <section
+          aria-label="Display shortcuts"
+          className="flex flex-col gap-1.5 rounded-xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2 pb-0.5">
+            <div className="flex items-center gap-1.5">
+              <Keyboard
+                className="size-3.5 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <h3 className="text-xs font-medium text-foreground">Shortcuts</h3>
+              {settings && (
+                <span className="text-[10px] text-muted-foreground tabular-nums">
+                  ±{settings.warmthStep} K · ±{settings.brightnessStep}%
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={openDisplaySettings}
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              Edit
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-0.5">
+            {SHORTCUT_ROWS.map(({ id, label, adjustment }) => {
+              const keycap = shortcutBindings[id];
+              const disabled =
+                busy ||
+                blocking ||
+                (adjustment === null && !isOverridden && !status.paused);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    clearPending();
+                    if (adjustment) {
+                      void control({ kind: "adjust", adjustment });
+                    } else {
+                      void control({ kind: "resume" });
+                    }
+                  }}
+                  className="flex h-7 items-center justify-between gap-2 rounded-lg px-2 text-xs transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+                >
+                  <span className="text-foreground">{label}</span>
+                  {keycap ? (
+                    <kbd className="rounded border border-border/80 bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] leading-none text-foreground/85">
+                      {keycap}
+                    </kbd>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground/70">
+                      Not set
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -39,6 +39,7 @@ import {
   Plus,
   Router,
   Settings,
+  SunMoon,
   Timer,
   Tv,
   Workflow,
@@ -95,6 +96,8 @@ interface AppHeaderProps {
   /** The Automations entry point, on Home beside Settings. */
   showAutomations?: boolean;
   onOpenAutomations?: () => void;
+  /** The Display comfort entry point, on Home. */
+  onOpenDisplayComfort?: () => void;
   /** Automations changing lights right now; marks the Automations button. */
   runningAutomations?: string[];
   /** Whether the Edit Layout control is available (Home screen only). */
@@ -249,6 +252,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenFocus,
   showAutomations = false,
   onOpenAutomations,
+  onOpenDisplayComfort,
   runningAutomations = [],
   showEditLayout,
   groupingMode,
@@ -568,7 +572,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 </div>
               )}
 
-              {(showSync || showSettings || showFocus || showAutomations) && (
+              {(showSync ||
+                showSettings ||
+                showFocus ||
+                showAutomations ||
+                onOpenDisplayComfort) && (
                 /* Ghost icon buttons carry their own inner padding, so pull the
                   group past the gutter to sit the glyphs on it optically. */
                 <TooltipProvider>
@@ -600,6 +608,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         }
                         active={runningAutomations.length > 0}
                         onClick={onOpenAutomations}
+                      />
+                    )}
+                    {onOpenDisplayComfort && (
+                      <HeaderNavButton
+                        icon={SunMoon}
+                        label="Display comfort"
+                        onClick={onOpenDisplayComfort}
                       />
                     )}
                     {showSettings && (

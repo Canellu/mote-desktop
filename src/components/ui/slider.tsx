@@ -19,10 +19,12 @@ function Slider({
   // Base UI reads the accessible name from the thumb's hidden input, not the
   // root, so route aria-label to every thumb.
   "aria-label": ariaLabel,
+  getAriaValueText,
   ...props
 }: SliderPrimitive.Root.Props & {
   size?: "default" | "lg" | "xl";
   dimWhenDisabled?: boolean;
+  getAriaValueText?: SliderPrimitive.Thumb.Props["getAriaValueText"];
 }) {
   const _values = Array.isArray(value)
     ? value
@@ -86,6 +88,7 @@ function Slider({
             data-slot="slider-thumb"
             key={index}
             aria-label={ariaLabel}
+            getAriaValueText={getAriaValueText}
             className={cn(
               "block size-[var(--slider-thumb-size)] shrink-0 rounded-4xl border border-foreground/30 bg-background shadow-sm ring-ring/50 transition-[color,background-color,border-color,inset-inline-start,inset-inline-end,left,right,width,transform,translate] duration-[var(--paced-ease,0ms)] ease-out select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none dark:border-foreground/25",
               dimWhenDisabled && "disabled:opacity-50",

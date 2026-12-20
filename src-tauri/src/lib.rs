@@ -41,6 +41,7 @@ pub fn run() {
         .manage(services::automations::runtime::AutomationRuntime::default())
         .manage(services::automations::presence::PresenceService::default())
         .manage(services::automations::calendar::CalendarService::default())
+        .manage(services::display_comfort::Service::default())
         .manage(commands::events::EventStreamState::default())
         .manage(tray_panel::TrayPanelState::default())
         .manage(commands::home_map::HomeMapStorageState::default())
@@ -167,6 +168,12 @@ pub fn run() {
             commands::sync_box::set_sync_box_execution,
             commands::sync_box::set_sync_box_source_mode,
             commands::feedback::preview_feedback,
+            services::display_comfort::get_display_comfort,
+            services::display_comfort::set_display_comfort,
+            services::display_comfort::control_display_comfort,
+            services::display_comfort::open_night_light_settings,
+            services::display_comfort::location::get_display_solar_times,
+            services::display_comfort::location::get_precise_display_location,
             commands::feedback::submit_feedback,
             commands::events::start_hue_events,
             commands::events::stop_hue_events,
@@ -221,6 +228,7 @@ pub fn run() {
             services::automations::runtime::start(app.handle());
             services::automations::presence::start(app.handle());
             services::automations::calendar::start(app.handle());
+            services::display_comfort::start(app.handle());
 
             #[cfg(desktop)]
             {
@@ -299,6 +307,11 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
+                // First, so the screen is back to normal even if the rest stalls.
+                if let Some(display) = app_handle.try_state::<services::display_comfort::Service>()
+                {
+                    display.shutdown();
+                }
                 // Bounded best-effort cleanup: stop a live PC sync stream,
                 // release the entertainment area, and restore the lights.
                 if let Some(engine) =

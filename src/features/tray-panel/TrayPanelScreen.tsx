@@ -20,6 +20,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useEntitlements } from "@/context/EntitlementContext";
+import { useDisplayComfort } from "@/features/display-comfort/model";
+import { TrayDisplayComfort } from "@/features/display-comfort/TrayDisplayComfort";
 import { getRoomZoneIcon } from "@/features/home-screen/components/room-zone-icons";
 import { roomZoneTileColor } from "@/features/space-screen/utils/color-state";
 import {
@@ -69,6 +71,7 @@ import {
   Lightbulb,
   Loader2,
   type LucideIcon,
+  Monitor,
   Palette,
   Pencil,
   Power,
@@ -88,8 +91,11 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { QuickLightCard } from "./QuickLightCard";
@@ -172,6 +178,87 @@ interface PanelAnchor {
 interface TrayPanelVisibilityPayload {
   open: boolean;
   anchor: PanelAnchor;
+}
+
+type TrayTab = "lights" | "display";
+
+const TRAY_TABS: ReadonlyArray<{
+  id: TrayTab;
+  label: string;
+  Icon: LucideIcon;
+}> = [
+  { id: "lights", label: "Lights", Icon: Lightbulb },
+  { id: "display", label: "Display", Icon: Monitor },
+];
+
+const TAB_GROW_MS = 220;
+
+const TAB_CONTENT_TRANSITION = {
+  duration: 0.34,
+  ease: [0.32, 0.72, 0, 1] as const,
+};
+
+const TAB_PILL_TRANSITION = {
+  type: "spring" as const,
+  bounce: 0.15,
+  duration: 0.35,
+};
+
+/**
+ * One tab's content. Every pane stays mounted, so content that loads its own
+ * data (display comfort) is ready instead of popping in mid-slide.
+ * `offset` is the pane's side of the shown tab: -1 left, 0 shown, 1 right.
+ */
+function TrayTabPane({
+  offset,
+  instant,
+  children,
+}: {
+  offset: number;
+  /** Move without sliding, for the reset to Lights while the panel is hidden. */
+  instant: boolean;
+  children: ReactNode;
+}) {
+  const shown = offset === 0;
+  const [previousOffset, setPreviousOffset] = useState(offset);
+  // A pane sliding out keeps its height in the layout until it's gone, so the
+  // scroll area doesn't shrink to the incoming tab and cut it off mid-slide.
+  const [leaving, setLeaving] = useState(false);
+  if (offset !== previousOffset) {
+    setPreviousOffset(offset);
+    setLeaving(previousOffset === 0 && !instant);
+  }
+  return (
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        initial={false}
+        onAnimationComplete={(target: { x?: string }) => {
+          // Only the slide out ends the hold; a slide in that finishes late
+          // (a quick second switch) must not drop it early.
+          if (target.x === `${offset * 100}%` && !shown) setLeaving(false);
+        }}
+        // Panes sit side by side like a carousel and slide a full width, never fading.
+        animate={
+          shown
+            ? { x: "0%", visibility: "visible" }
+            : {
+                x: `${offset * 100}%`,
+                transitionEnd: { visibility: "hidden" },
+              }
+        }
+        transition={instant ? { duration: 0 } : TAB_CONTENT_TRANSITION}
+        aria-hidden={!shown || undefined}
+        inert={!shown}
+        className={cn(
+          "flex w-full flex-col gap-2.5 p-3 [grid-area:1/1]",
+          !shown && "pointer-events-none",
+          !shown && !leaving && "absolute inset-x-0 top-0",
+        )}
+      >
+        {children}
+      </motion.div>
+    </MotionConfig>
+  );
 }
 
 const FLY_IN_TRANSITION = {
@@ -744,6 +831,41 @@ export const TrayPanelScreen = () => {
     ReadonlyMap<string, boolean>
   >(() => new Map());
 
+  const display = useDisplayComfort();
+  const reloadDisplay = display.reload;
+  const displayEnabled = Boolean(display.status?.enabled);
+  const [chosenTab, setChosenTab] = useState<TrayTab>("lights");
+  const [instantTabs, setInstantTabs] = useState(false);
+  const tab = displayEnabled ? chosenTab : "lights";
+  // Customizing edits the Lights list, whichever tab was showing.
+  const shownTab = isEditing ? "lights" : tab;
+  // The panel sits on the taskbar, so a height change moves its header.
+  // While open it never shrinks on a tab switch, and grows smoothly.
+  const asideRef = useRef<HTMLElement>(null);
+  const growFrom = useRef<number | null>(null);
+  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+  const selectTab = (next: TrayTab) => {
+    if (next === tab) return;
+    const height = asideRef.current?.offsetHeight ?? 0;
+    growFrom.current = height;
+    setLockedHeight((prev) => Math.max(prev ?? 0, height));
+    setInstantTabs(false);
+    setChosenTab(next);
+  };
+
+  useLayoutEffect(() => {
+    const aside = asideRef.current;
+    const from = growFrom.current;
+    growFrom.current = null;
+    if (!aside || from == null || prefersReducedMotion) return;
+    const to = aside.offsetHeight;
+    if (to <= from) return;
+    aside.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: TAB_GROW_MS,
+      easing: "cubic-bezier(0.1, 0.9, 0.2, 1)",
+    });
+  }, [tab, prefersReducedMotion]);
+
   const roomZones = useHueResourcesStore((s) => s.roomZones);
   const lights = useHueResourcesStore((s) => s.lights);
   const scenes = useHueResourcesStore((s) => s.scenes);
@@ -794,10 +916,15 @@ export const TrayPanelScreen = () => {
         const { open, anchor: nextAnchor } = event.payload;
         setAnchor(nextAnchor);
         setIsVisible(open);
+        // Reset on close too, so the panel is already on Lights when it shows.
+        setInstantTabs(true);
+        setChosenTab("lights");
         if (open) {
           setScenesOverrides(new Map());
           setLightsOverrides(new Map());
+          setLockedHeight(null);
           void loadAll();
+          void reloadDisplay();
         } else {
           setIsEditing(false);
         }
@@ -807,7 +934,7 @@ export const TrayPanelScreen = () => {
       active = false;
       void unlistenPromise.then((unlisten) => unlisten());
     };
-  }, [loadAll]);
+  }, [loadAll, reloadDisplay]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1050,6 +1177,8 @@ export const TrayPanelScreen = () => {
                 ? FLY_IN_TRANSITION
                 : FLY_OUT_TRANSITION
           }
+          ref={asideRef}
+          style={{ minHeight: lockedHeight ?? undefined }}
           className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 text-foreground shadow-2xl backdrop-blur-xl"
         >
           <header
@@ -1239,159 +1368,224 @@ export const TrayPanelScreen = () => {
             </div>
           </header>
 
+          {!isEditing && displayEnabled && (
+            <div className="shrink-0 border-b border-border/70 px-3 py-2">
+              <div
+                role="tablist"
+                aria-label="Panel sections"
+                className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-0.5"
+              >
+                {TRAY_TABS.map(({ id, label, Icon }) => {
+                  const active = tab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => selectTab(id)}
+                      className={cn(
+                        "relative inline-flex h-7 items-center justify-center rounded-md text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        active
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="tray-tab-pill"
+                          transition={
+                            prefersReducedMotion || instantTabs
+                              ? { duration: 0 }
+                              : TAB_PILL_TRANSITION
+                          }
+                          className="absolute inset-0 rounded-md bg-background shadow-xs dark:bg-card"
+                        />
+                      )}
+                      <span className="relative inline-flex items-center gap-1.5">
+                        <Icon
+                          className="size-3.5"
+                          strokeWidth={active ? 2.25 : 2}
+                        />
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <ScrollArea
             fade
             className="flex min-h-0 flex-col"
             viewportClassName="!h-auto w-full min-h-0 flex-1"
           >
-            <div className="flex flex-col gap-2.5 p-3">
-              {isLoading && !hasLoaded ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-                  <Loader2 className="size-5 animate-spin" />
-                  <span>Loading lights…</span>
-                </div>
-              ) : !bridgeConnected && roomZones.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
-                  <WifiOff className="size-5" />
-                  <span>Unable to reach Hue Bridge</span>
-                </div>
-              ) : roomZones.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
-                  <span>No rooms or zones available.</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void invoke("open-main-from-tray-panel")}
-                  >
-                    Open Mote
-                  </Button>
-                </div>
-              ) : isEditing ? (
-                <>
-                  {!hasPro && (
-                    <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-muted/45 px-3 py-2">
-                      <p className="text-[11px] leading-snug text-muted-foreground">
-                        Free shows 1 space. Mote Pro unlocks all spaces,
-                        reordering, and display options.
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="default"
-                        onClick={openProUpgrade}
-                        className="h-7 shrink-0 gap-1 px-2 text-xs"
-                      >
-                        <Sparkles className="size-3" />
-                        <span>Pro</span>
-                      </Button>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Spaces ({visibleSpaces.length}/{orderedSpaces.length})
-                    </span>
-                    {hasPro && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)
-                        }
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                      >
-                        <RotateCcw className="size-3" />
-                        <span>Reset</span>
-                      </button>
-                    )}
-                  </div>
-                  <DndContext
-                    sensors={sensors}
-                    collisionDetection={closestCenter}
-                    onDragEnd={handleDragEnd}
-                  >
-                    <SortableContext
-                      items={orderedSpaces.map((s) => s.id)}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      <div className="flex flex-col gap-2">
-                        {orderedSpaces.map((space) => (
-                          <SortableSpaceRow
-                            key={space.id}
-                            roomZone={space}
-                            hasScenes={
-                              (scenesByGroupId.get(space.id)?.length ?? 0) > 0
-                            }
-                            hasLights={space.lightCount > 0}
-                            hasPro={hasPro}
-                            isSelectedFree={space.id === activeFreeSpaceId}
-                            preference={getSpacePreference(config, space.id)}
-                            onUpdate={(patch) =>
-                              updateSpacePref(space.id, patch)
-                            }
-                            onSelectFree={() => selectFreeSpace(space.id)}
-                          />
-                        ))}
-                      </div>
-                    </SortableContext>
-                  </DndContext>
-                </>
-              ) : visibleSpaces.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
-                  <span>All spaces are hidden.</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setIsEditing(true)}
-                  >
-                    Customize panel
-                  </Button>
-                </div>
-              ) : hasCustomOrder ? (
-                <section className="flex flex-col gap-2">
-                  {renderSpaceList(visibleSpaces)}
-                </section>
-              ) : (
-                <>
-                  {visibleRooms.length > 0 && (
-                    <section className="flex flex-col gap-2">
-                      {visibleZones.length > 0 && (
-                        <h2 className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                          Rooms
-                        </h2>
-                      )}
-                      {renderSpaceList(visibleRooms)}
-                    </section>
-                  )}
-
-                  {visibleZones.length > 0 && (
-                    <section className="flex flex-col gap-2">
-                      {visibleRooms.length > 0 && (
-                        <h2 className="px-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                          Zones
-                        </h2>
-                      )}
-                      {renderSpaceList(visibleZones)}
-                    </section>
-                  )}
-
-                  {!hasPro && orderedSpaces.length > 1 && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2">
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        1 of {orderedSpaces.length} spaces · Mote Pro shows all
-                      </span>
-                      <button
-                        type="button"
-                        onClick={openProUpgrade}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                      >
-                        <Sparkles className="size-3" />
-                        <span>Upgrade</span>
-                      </button>
-                    </div>
-                  )}
-                </>
+            <div className="relative grid grid-cols-1 overflow-x-clip">
+              {displayEnabled && (
+                <TrayTabPane
+                  instant={instantTabs}
+                  offset={shownTab === "display" ? 0 : 1}
+                >
+                  <TrayDisplayComfort
+                    display={display}
+                    active={isVisible && shownTab === "display"}
+                  />
+                </TrayTabPane>
               )}
+              <TrayTabPane
+                instant={instantTabs}
+                offset={shownTab === "lights" ? 0 : -1}
+              >
+                {isLoading && !hasLoaded ? (
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
+                    <Loader2 className="size-5 animate-spin" />
+                    <span>Loading lights…</span>
+                  </div>
+                ) : !bridgeConnected && roomZones.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                    <WifiOff className="size-5" />
+                    <span>Unable to reach Hue Bridge</span>
+                  </div>
+                ) : roomZones.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                    <span>No rooms or zones available.</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void invoke("open-main-from-tray-panel")}
+                    >
+                      Open Mote
+                    </Button>
+                  </div>
+                ) : isEditing ? (
+                  <>
+                    {!hasPro && (
+                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-muted/45 px-3 py-2">
+                        <p className="text-[11px] leading-snug text-muted-foreground">
+                          Free shows 1 space. Mote Pro unlocks all spaces,
+                          reordering, and display options.
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="default"
+                          onClick={openProUpgrade}
+                          className="h-7 shrink-0 gap-1 px-2 text-xs"
+                        >
+                          <Sparkles className="size-3" />
+                          <span>Pro</span>
+                        </Button>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        Spaces ({visibleSpaces.length}/{orderedSpaces.length})
+                      </span>
+                      {hasPro && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          <RotateCcw className="size-3" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </div>
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={handleDragEnd}
+                    >
+                      <SortableContext
+                        items={orderedSpaces.map((s) => s.id)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        <div className="flex flex-col gap-2">
+                          {orderedSpaces.map((space) => (
+                            <SortableSpaceRow
+                              key={space.id}
+                              roomZone={space}
+                              hasScenes={
+                                (scenesByGroupId.get(space.id)?.length ?? 0) > 0
+                              }
+                              hasLights={space.lightCount > 0}
+                              hasPro={hasPro}
+                              isSelectedFree={space.id === activeFreeSpaceId}
+                              preference={getSpacePreference(config, space.id)}
+                              onUpdate={(patch) =>
+                                updateSpacePref(space.id, patch)
+                              }
+                              onSelectFree={() => selectFreeSpace(space.id)}
+                            />
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+                  </>
+                ) : visibleSpaces.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                    <span>All spaces are hidden.</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setIsEditing(true)}
+                    >
+                      Customize panel
+                    </Button>
+                  </div>
+                ) : hasCustomOrder ? (
+                  <section className="flex flex-col gap-2">
+                    {renderSpaceList(visibleSpaces)}
+                  </section>
+                ) : (
+                  <>
+                    {visibleRooms.length > 0 && (
+                      <section className="flex flex-col gap-2">
+                        {visibleZones.length > 0 && (
+                          <h2 className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                            Rooms
+                          </h2>
+                        )}
+                        {renderSpaceList(visibleRooms)}
+                      </section>
+                    )}
+
+                    {visibleZones.length > 0 && (
+                      <section className="flex flex-col gap-2">
+                        {visibleRooms.length > 0 && (
+                          <h2 className="px-1 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                            Zones
+                          </h2>
+                        )}
+                        {renderSpaceList(visibleZones)}
+                      </section>
+                    )}
+
+                    {!hasPro && orderedSpaces.length > 1 && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2">
+                        <span className="truncate text-[11px] text-muted-foreground">
+                          1 of {orderedSpaces.length} spaces · Mote Pro shows
+                          all
+                        </span>
+                        <button
+                          type="button"
+                          onClick={openProUpgrade}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                        >
+                          <Sparkles className="size-3" />
+                          <span>Upgrade</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </TrayTabPane>
             </div>
           </ScrollArea>
         </motion.aside>

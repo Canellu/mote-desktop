@@ -161,8 +161,9 @@ export function ShortcutsTab() {
               >
                 <div className="grid min-w-0 gap-1">
                   <p className="break-words text-sm font-medium">
-                    {s.targetName} ·{" "}
-                    {actions.find((a) => a.value === s.action)?.label}
+                    {s.targetName}
+                    {s.targetKind !== "display" &&
+                      ` · ${actions.find((a) => a.value === s.action)?.label}`}
                     {s.action === "brightness" ? ` (${s.brightness}%)` : ""}
                   </p>
                   <kbd
@@ -198,7 +199,7 @@ export function ShortcutsTab() {
                   <p className="text-xs text-muted-foreground">
                     {!s.enabled
                       ? "Disabled"
-                      : s.bridgeId !== bridgeId
+                      : s.targetKind !== "display" && s.bridgeId !== bridgeId
                         ? "Switch to its bridge to use this shortcut"
                         : errors[s.id]
                           ? "Needs attention"
@@ -223,16 +224,19 @@ export function ShortcutsTab() {
                       Retry
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    disabled={busy || !!draft || s.bridgeId !== bridgeId}
-                    onClick={() => {
-                      setDraft({ ...s });
-                      setError(null);
-                    }}
-                  >
-                    Edit
-                  </Button>
+                  {/* Display shortcuts are changed on the Display comfort page. */}
+                  {s.targetKind !== "display" && (
+                    <Button
+                      variant="ghost"
+                      disabled={busy || !!draft || s.bridgeId !== bridgeId}
+                      onClick={() => {
+                        setDraft({ ...s });
+                        setError(null);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     disabled={busy || !!draft}

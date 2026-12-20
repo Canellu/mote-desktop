@@ -49,7 +49,7 @@ pub fn enumerate_displays() -> Result<Vec<DisplayInfo>, String> {
 
     let monitors =
         Monitor::enumerate().map_err(|error| format!("Failed to enumerate displays: {error}"))?;
-    let hdr_states = query_hdr_states();
+    let hdr_states = query_color_states(ColorCheck::Advanced);
 
     let mut displays = Vec::with_capacity(monitors.len());
     for monitor in monitors {
@@ -91,7 +91,18 @@ pub fn enumerate_displays() -> Result<Vec<DisplayInfo>, String> {
 }
 
 #[cfg(windows)]
-fn query_hdr_states() -> std::collections::HashMap<String, bool> {
+pub(crate) fn query_hdr_states() -> std::collections::HashMap<String, bool> {
+    query_color_states(ColorCheck::Hdr)
+}
+
+#[cfg(windows)]
+enum ColorCheck {
+    Advanced,
+    Hdr,
+}
+
+#[cfg(windows)]
+fn query_color_states(check: ColorCheck) -> std::collections::HashMap<String, bool> {
     use windows_sys::Win32::Devices::Display::{
         DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
         DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
@@ -152,18 +163,76 @@ fn query_hdr_states() -> std::collections::HashMap<String, bool> {
             .unwrap_or(source.viewGdiDeviceName.len());
         let display_id = String::from_utf16_lossy(&source.viewGdiDeviceName[..name_len]);
 
+        let target = path.targetInfo;
         let mut color: DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO = unsafe { std::mem::zeroed() };
         color.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
         color.header.size = std::mem::size_of_val(&color) as u32;
-        color.header.adapterId = path.targetInfo.adapterId;
-        color.header.id = path.targetInfo.id;
-        if unsafe { DisplayConfigGetDeviceInfo(&mut color.header) } == 0 {
-            // Bit 1 is advancedColorEnabled. Bit 0 only indicates support.
-            let advanced_color_enabled = unsafe { color.Anonymous.value } & (1 << 1) != 0;
-            states.insert(display_id, advanced_color_enabled);
+        color.header.adapterId = target.adapterId;
+        color.header.id = target.id;
+        let mode = match check {
+            ColorCheck::Advanced => None,
+            ColorCheck::Hdr => active_hdr(color.header),
+        };
+        let enabled = mode.or_else(|| {
+            (unsafe { DisplayConfigGetDeviceInfo(&mut color.header) } == 0)
+                // Older systems may report wide-gamut SDR here as well.
+                .then(|| unsafe { color.Anonymous.value } & (1 << 1) != 0)
+        });
+        if let Some(enabled) = enabled {
+            states
+                .entry(display_id)
+                .and_modify(|previous| *previous |= enabled)
+                .or_insert(enabled);
         }
     }
     states
+}
+
+#[cfg(windows)]
+fn active_hdr(
+    mut header: windows_sys::Win32::Devices::Display::DISPLAYCONFIG_DEVICE_INFO_HEADER,
+) -> Option<bool> {
+    use windows_sys::Win32::Devices::Display::{
+        DisplayConfigGetDeviceInfo, DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    };
+
+    // DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2 from the Windows SDK.
+    // This packet is not available in the pinned windows-sys bindings.
+    #[repr(C)]
+    struct ColorInfo {
+        header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+        flags: u32,
+        encoding: i32,
+        bits_per_channel: u32,
+        active_mode: i32,
+    }
+
+    const GET_ADVANCED_COLOR_INFO_2: i32 = 15;
+    header.r#type = GET_ADVANCED_COLOR_INFO_2;
+    header.size = std::mem::size_of::<ColorInfo>() as u32;
+    let mut info = ColorInfo {
+        header,
+        flags: 0,
+        encoding: 0,
+        bits_per_channel: 0,
+        active_mode: 0,
+    };
+    if unsafe { DisplayConfigGetDeviceInfo(&mut info.header) } != 0 {
+        return None;
+    }
+    hdr_for_color_mode(info.active_mode)
+}
+
+#[cfg(windows)]
+fn hdr_for_color_mode(mode: i32) -> Option<bool> {
+    const SDR: i32 = 0;
+    const WIDE_GAMUT: i32 = 1;
+    const HDR: i32 = 2;
+    match mode {
+        SDR | WIDE_GAMUT => Some(false),
+        HDR => Some(true),
+        _ => None,
+    }
 }
 
 #[cfg(not(windows))]
@@ -206,6 +275,15 @@ pub fn resolve_selected(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn wide_color_sdr_does_not_block_display_adjustments() {
+        assert_eq!(hdr_for_color_mode(0), Some(false));
+        assert_eq!(hdr_for_color_mode(1), Some(false));
+        assert_eq!(hdr_for_color_mode(2), Some(true));
+        assert_eq!(hdr_for_color_mode(3), None);
+    }
 
     fn display(id: &str, is_primary: bool) -> DisplayInfo {
         DisplayInfo {

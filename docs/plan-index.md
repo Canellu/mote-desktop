@@ -38,16 +38,6 @@ fallback shortlist is recorded in the Microsoft Store release plan.
 
 ## Deferred features
 
-- **Display comfort (Mote Pro).** Port Mote Home's built-in Windows display
-  controls to Mote Desktop as a **Pro** feature (`display_comfort` in
-  [Free, Pro, and Household feature matrix](./free-pro-feature-matrix.md)).
-  Bring over manual screen warmth and brightness controls, the day/night
-  schedule following local sunrise and sunset (or fixed hours), live cycle
-  preview, display shortcuts, wide-color SDR support, and opt-in links to
-  existing Philips Hue automations. For conflicts (Windows Night light,
-  LightBulb, f.lux, HDR, or anything else blocking Display comfort from
-  applying), show a clear generic warning instead of terminating third-party
-  apps.
 - **Hue zones inside room screens.** Optional setting/choice to show related
   Hue zones inside a room screen (between scenes and lights), kept easy to
   toggle since official Hue keeps rooms and zones separate. Allow users to

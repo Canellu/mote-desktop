@@ -2,12 +2,14 @@
 //! phase and controls, so a session can be paused or ended while Mote stays in
 //! the tray.
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::AppHandle;
+use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::{AppHandle, Manager};
 
 use crate::commands;
 use crate::commands::app_settings::TrayIconStyle;
 use crate::services::automations::focus::{FocusStatus, Lifecycle, Phase};
+use crate::services::automations::runtime::AutomationRuntime;
+use crate::services::display_comfort::{self, Action};
 
 const TRAY_ID: &str = "main";
 const TOOLTIP: &str = "Mote Desktop";
@@ -38,6 +40,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             }
             "focus-stop" => {
                 let _ = commands::focus::stop(app);
+            }
+            "display-pause" | "display-resume" => {
+                let action = if event.id().as_ref() == "display-pause" {
+                    Action::Pause
+                } else {
+                    Action::Resume
+                };
+                let _ = display_comfort::control_display_comfort(app.clone(), app.state(), action);
             }
             _ => {}
         })
@@ -148,12 +158,29 @@ fn phase_name(phase: Option<Phase>) -> &'static str {
 fn menu(app: &AppHandle, focus: &FocusStatus) -> tauri::Result<Menu<tauri::Wry>> {
     let show = MenuItem::with_id(app, "show", "Show Mote Desktop", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let display = app
+        .state::<display_comfort::Service>()
+        .tray_paused()
+        .map(|paused| {
+            let (id, label) = if paused {
+                ("display-resume", "Resume display comfort")
+            } else {
+                ("display-pause", "Pause display comfort")
+            };
+            MenuItem::with_id(app, id, label, true, None::<&str>)
+        })
+        .transpose()?;
+    let mut items: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![&show];
+    if let Some(display) = &display {
+        items.push(display);
+    }
     let active = matches!(
         focus.lifecycle,
         Lifecycle::Running | Lifecycle::Paused | Lifecycle::Intermission
     );
     if !active {
-        return Menu::with_items(app, &[&show, &quit]);
+        items.push(&quit);
+        return Menu::with_items(app, &items);
     }
     let paused = focus.lifecycle == Lifecycle::Paused;
     let toggle = if paused {
@@ -187,10 +214,19 @@ fn menu(app: &AppHandle, focus: &FocusStatus) -> tauri::Result<Menu<tauri::Wry>>
     let stop = MenuItem::with_id(app, "focus-stop", "End focus session", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let second = PredefinedMenuItem::separator(app)?;
-    Menu::with_items(
-        app,
-        &[&show, &separator, &toggle, &skip, &stop, &second, &quit],
-    )
+    items.extend([
+        &separator as &dyn IsMenuItem<tauri::Wry>,
+        &toggle,
+        &skip,
+        &stop,
+        &second,
+        &quit,
+    ]);
+    Menu::with_items(app, &items)
+}
+
+pub(crate) fn refresh_display(app: &AppHandle) {
+    show_focus(app, &app.state::<AutomationRuntime>().focus_status());
 }
 
 /// The tooltip line for a focus session, e.g. "Focus · round 2 of 4 · ends 14:05".

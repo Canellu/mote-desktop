@@ -462,6 +462,26 @@ pub fn start(app: &AppHandle) {
             if let Some(calendar) = &calendar {
                 extra.extend(calendar.desires(chrono::Utc::now()));
             }
+            if let Some(display) = app.try_state::<crate::services::display_comfort::Service>() {
+                let mut sources: Vec<Source> = worker
+                    .desires(&settings)
+                    .iter()
+                    .chain(&extra)
+                    .filter_map(|desire| desire.holder.source())
+                    .collect();
+                let nobody_home = app
+                    .try_state::<super::presence::PresenceService>()
+                    .is_some_and(|presence| {
+                        let status = presence.status();
+                        status.running && status.occupancy == super::presence::Occupancy::Away
+                    });
+                if nobody_home {
+                    sources.push(Source::Presence);
+                }
+                sources.sort_by_key(|source| ranking.source(*source));
+                sources.dedup();
+                display.update_sources(sources);
+            }
             worker.reconcile(&app, &settings, &ranking, extra).await;
             runtime.publish_above_sync(&worker, &ranking);
             let status = worker.status(&settings);

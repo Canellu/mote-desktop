@@ -14,6 +14,7 @@ import {
   Radio,
   Router,
   Sparkles,
+  SunMoon,
   Timer,
   X,
 } from "lucide-react";
@@ -27,6 +28,7 @@ const LEAD: Record<ProFeature, string> = {
   global_shortcuts: "Shortcuts are part of Mote Pro",
   local_automation: "Automations are part of Mote Pro",
   multiple_sync_boxes: "A second Sync Box is part of Mote Pro",
+  display_comfort: "Automatic display comfort is part of Mote Pro",
   trial_ended: "Your Pro trial has ended",
   general: "Everything Mote can do",
 };
@@ -65,6 +67,11 @@ const INCLUDED = [
     title: "Taskbar quick-control panel",
     detail:
       "Every room and zone from your taskbar, ordered and configured your way.",
+  },
+  {
+    icon: SunMoon,
+    title: "Automatic display comfort",
+    detail: "Your screen warms and dims at set times or with the sun.",
   },
   {
     icon: LayoutGrid,

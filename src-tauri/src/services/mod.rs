@@ -1,6 +1,7 @@
 pub mod automations;
 pub mod desktop_shortcut;
 pub mod diagnostics;
+pub mod display_comfort;
 pub mod entertainment;
 pub mod entitlements;
 pub mod hue_client;

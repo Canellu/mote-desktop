@@ -1589,11 +1589,11 @@ pub fn open_widget_settings(
 
 #[tauri::command(rename = "open-widget-target")]
 pub fn open_widget_target(app: tauri::AppHandle, kind: String, id: String) -> Result<(), String> {
-    // Only room/zone targets have a Space screen to open; the widget only sends
-    // those here, but guard so a stray call can't ask the app to navigate to a
-    // route that doesn't exist.
-    if kind != "room" && kind != "zone" {
-        return Err(format!("Cannot open a Space for target kind '{kind}'."));
+    // Rooms and zones have a Space screen and the display has its own page.
+    // Guard so a stray call can't ask the app to navigate to a route that
+    // doesn't exist.
+    if !matches!(kind.as_str(), "room" | "zone" | "display") {
+        return Err(format!("Cannot open a page for target kind '{kind}'."));
     }
     crate::commands::app_settings::show_main_window(&app)?;
     if app.get_webview_window("main").is_some() {

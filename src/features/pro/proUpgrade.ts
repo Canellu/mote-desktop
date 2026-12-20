@@ -9,6 +9,7 @@ export type ProFeature =
   | "global_shortcuts"
   | "local_automation"
   | "multiple_sync_boxes"
+  | "display_comfort"
   | "trial_ended"
   | "general";
 

@@ -18,7 +18,27 @@ import {
   normalizeAccelerator,
 } from "./model";
 
-const storageKey = "mote-keyboard-shortcuts-v1";
+export const SHORTCUTS_STORAGE_KEY = "mote-keyboard-shortcuts-v1";
+
+/**
+ * Saved shortcuts without registering them. The taskbar panel only shows them,
+ * and must not claim the keys a second time.
+ */
+export function readSavedShortcuts(): LightShortcut[] {
+  try {
+    const raw: unknown = JSON.parse(
+      localStorage.getItem(SHORTCUTS_STORAGE_KEY) ?? "[]",
+    );
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(validShortcut).map((s) => ({
+      ...s,
+      accelerator: normalizeAccelerator(s.accelerator),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 interface ShortcutState {
   shortcuts: LightShortcut[];
   errors: Record<string, string>;
@@ -42,11 +62,86 @@ let executing = false;
 let lastRun = 0;
 let initialization: Promise<void> | undefined;
 
+const runShortcut = (s: LightShortcut) =>
+  s.targetKind === "display"
+    ? invoke("control-display-comfort", {
+        action:
+          s.targetId === "reset"
+            ? { kind: "resume" }
+            : { kind: "adjust", adjustment: s.targetId },
+      })
+    : invoke("execute-shortcut", { ...s });
+
+/** Runs it and reports a failure. Resolves to whether it worked. */
+async function fire(current: LightShortcut): Promise<boolean> {
+  let message = "";
+  try {
+    await runShortcut(current);
+    return true;
+  } catch (error) {
+    // Never String(error) here. A refusal from the entitlement gate is
+    // structured JSON, and printing it raw put
+    // {"code":"pro_required",...} in front of customers.
+    message = describeCommandError(error);
+    if (parseAuthorizationError(error)?.code === "pro_required") {
+      toast.error("Shortcuts are part of Mote Pro", {
+        description:
+          "Your shortcuts are saved. Unlock Pro and they start working straight away.",
+        action: {
+          label: "See Pro",
+          onClick: () =>
+            openProUpgrade(
+              current.targetKind === "display"
+                ? "display_comfort"
+                : "global_shortcuts",
+            ),
+        },
+      });
+    } else {
+      toast.error(`${current.targetName}: ${message}`);
+    }
+    return false;
+  } finally {
+    useShortcutStore.setState((s) => ({
+      errors: { ...s.errors, [current.id]: message },
+    }));
+  }
+}
+
+// Display steps repeat while the keys are held. Windows registers hotkeys
+// with MOD_NOREPEAT, so the repeat is ours.
+const HOLD_DELAY = 350;
+const HOLD_INTERVAL = 80;
+// Ends the repeat even if Windows never reports the release.
+const HOLD_LIMIT = 10_000;
+/** Held keys, each with what stops its repeat. */
+const holding = new Map<string, () => void>();
+
+function stopHolding(accelerator: string) {
+  holding.get(accelerator)?.();
+  holding.delete(accelerator);
+}
+
+async function repeatWhileHeld(current: LightShortcut, accelerator: string) {
+  if (holding.has(accelerator)) return;
+  const press = { held: true };
+  holding.set(accelerator, () => {
+    press.held = false;
+  });
+  const started = Date.now();
+  let delay = HOLD_DELAY;
+  while (press.held && Date.now() - started < HOLD_LIMIT) {
+    if (!(await fire(current))) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = HOLD_INTERVAL;
+  }
+  // After a release, a new press may already own the entry.
+  if (press.held) stopHolding(accelerator);
+}
+
 async function registerShortcut(shortcut: LightShortcut) {
   await register(shortcut.accelerator, (event) => {
-    // Windows registers with MOD_NOREPEAT. Do not latch on release events:
-    // a missed release would permanently swallow subsequent toggle presses.
-    if (event.state !== "Pressed") return;
+    if (event.state === "Released") return stopHolding(shortcut.accelerator);
     if (useShortcutStore.getState().recording) {
       window.dispatchEvent(
         new CustomEvent("mote-shortcut-recorded", {
@@ -55,45 +150,22 @@ async function registerShortcut(shortcut: LightShortcut) {
       );
       return;
     }
-    if (executing || Date.now() - lastRun < 500) return;
     const state = useShortcutStore.getState();
     const current = state.shortcuts.find((s) => s.id === shortcut.id);
     if (!current?.enabled || state.recording || state.editing || state.busy)
       return;
+    if (current.targetKind === "display" && current.targetId !== "reset") {
+      void repeatWhileHeld(current, shortcut.accelerator);
+      return;
+    }
+    // A missed release must never swallow later presses, so these ignore
+    // releases and guard against double fires by time instead.
+    if (executing || Date.now() - lastRun < 500) return;
     executing = true;
     lastRun = Date.now();
-    void invoke("execute-shortcut", { ...current })
-      .then(() => {
-        useShortcutStore.setState((s) => ({
-          errors: { ...s.errors, [current.id]: "" },
-        }));
-      })
-      .catch((error: unknown) => {
-        // Never String(error) here. A refusal from the entitlement gate is
-        // structured JSON, and printing it raw put
-        // {"code":"pro_required",...} in front of customers.
-        const message = describeCommandError(error);
-        useShortcutStore.setState((s) => ({
-          errors: { ...s.errors, [current.id]: message },
-        }));
-
-        if (parseAuthorizationError(error)?.code === "pro_required") {
-          toast.error("Shortcuts are part of Mote Pro", {
-            description:
-              "Your shortcuts are saved. Unlock Pro and they start working straight away.",
-            action: {
-              label: "See Pro",
-              onClick: () => openProUpgrade("global_shortcuts"),
-            },
-          });
-          return;
-        }
-
-        toast.error(`${current.targetName}: ${message}`);
-      })
-      .finally(() => {
-        executing = false;
-      });
+    void fire(current).finally(() => {
+      executing = false;
+    });
   });
   registered.add(shortcut.accelerator);
 }
@@ -104,7 +176,9 @@ const conflictMessage = (s: LightShortcut, error: unknown) =>
 export function initializeShortcuts(): Promise<void> {
   return (initialization ??= (async () => {
     try {
-      const raw: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      const raw: unknown = JSON.parse(
+        localStorage.getItem(SHORTCUTS_STORAGE_KEY) ?? "[]",
+      );
       if (
         !Array.isArray(raw) ||
         !raw.every(validShortcut) ||
@@ -191,11 +265,12 @@ export async function saveShortcut(next: LightShortcut | null, id: string) {
       registered.has(old.accelerator) &&
       (!next?.enabled || old.accelerator !== next.accelerator)
     ) {
+      stopHolding(old.accelerator);
       await unregister(old.accelerator);
       registered.delete(old.accelerator);
       removed = true;
     }
-    localStorage.setItem(storageKey, JSON.stringify(list));
+    localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(list));
     useShortcutStore.setState((s) => ({
       shortcuts: list,
       errors: { ...s.errors, [id]: "" },
