@@ -582,7 +582,7 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
                         });
                   }}
                 >
-                  Apply until next transition
+                  Use until day or night starts
                 </Button>
                 {manual && (
                   <Button

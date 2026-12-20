@@ -14,6 +14,7 @@ import {
   useAutomationStore,
 } from "@/features/automations/store";
 import { SettingsRow } from "@/features/settings-screen/components/SettingsList";
+import { cn } from "@/lib/utils";
 import {
   automationLabels,
   automationSources,
@@ -58,64 +59,70 @@ export function AutomationLevels({
   onChange: (links: DisplaySettings["links"]) => void;
 }) {
   const automationsOn = useAutomationsOn();
+  const usable = automationSources.filter(
+    (source) => automationsOn[source] !== false,
+  );
+  const unusable = automationSources.filter(
+    (source) => automationsOn[source] === false,
+  );
+
+  const row = (source: Source) => {
+    const link = config.links.find((entry) => entry.source === source);
+    const others = config.links.filter((entry) => entry.source !== source);
+    const label = automationLabels[source];
+    const off = automationsOn[source] === false;
+    return (
+      <div key={source} className={cn("grid gap-3", off && "opacity-50")}>
+        <SettingsRow
+          keepControlInline
+          title={label}
+          description={DESCRIPTIONS[source]}
+        >
+          <Switch
+            aria-label={`Change the screen with ${label}`}
+            checked={Boolean(link)}
+            // One switched on earlier can still be switched off.
+            disabled={off && !link}
+            onCheckedChange={(linked) =>
+              onChange(
+                linked
+                  ? [...others, { source, profile: config.night }]
+                  : others,
+              )
+            }
+          />
+        </SettingsRow>
+        {link && !off && (
+          <ProfileFields
+            title={label}
+            profile={link.profile}
+            onChange={(profile) => onChange([...others, { source, profile }])}
+          />
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
       <p className="text-sm leading-5 text-muted-foreground">
-        Give your screen its own warmth and brightness while an automation runs.
-        When it ends, the screen goes back to the schedule.
+        Pick a different warmth and brightness for your screen while an
+        automation runs. Your schedule takes over again when it ends.
       </p>
-      {automationSources.map((source) => {
-        const link = config.links.find((entry) => entry.source === source);
-        const others = config.links.filter((entry) => entry.source !== source);
-        const label = automationLabels[source];
-        return (
-          <div key={source} className="grid gap-3">
-            <SettingsRow
-              keepControlInline
-              title={label}
-              description={
-                <>
-                  {DESCRIPTIONS[source]}
-                  {automationsOn[source] === false && (
-                    <>
-                      {" "}
-                      This automation is off, so it won’t change your screen
-                      yet.{" "}
-                      <Link
-                        to="/automations"
-                        className="font-medium text-foreground underline underline-offset-4"
-                      >
-                        Open Automations
-                      </Link>
-                    </>
-                  )}
-                </>
-              }
-            >
-              <Switch
-                aria-label={`Change the screen with ${label}`}
-                checked={Boolean(link)}
-                onCheckedChange={(linked) =>
-                  onChange(
-                    linked
-                      ? [...others, { source, profile: config.night }]
-                      : others,
-                  )
-                }
-              />
-            </SettingsRow>
-            {link && (
-              <ProfileFields
-                title={label}
-                profile={link.profile}
-                onChange={(profile) =>
-                  onChange([...others, { source, profile }])
-                }
-              />
-            )}
-          </div>
-        );
-      })}
+      {usable.map(row)}
+      {unusable.length > 0 && (
+        <p className="border-t border-border/50 pt-4 text-sm leading-5 text-muted-foreground">
+          To use these, turn them on in{" "}
+          <Link
+            to="/automations"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Automations
+          </Link>{" "}
+          first.
+        </p>
+      )}
+      {unusable.map(row)}
     </>
   );
 }

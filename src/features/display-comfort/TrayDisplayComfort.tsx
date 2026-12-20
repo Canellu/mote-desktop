@@ -298,8 +298,8 @@ export function TrayDisplayComfort({
               <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
                 <span className="text-[11px] text-muted-foreground">
                   {status.control === "manual"
-                    ? "Until next transition"
-                    : "Shifted from schedule"}
+                    ? "Your schedule is on hold"
+                    : "Day and night are both changed"}
                 </span>
                 <Button
                   type="button"
