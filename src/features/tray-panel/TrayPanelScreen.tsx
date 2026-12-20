@@ -285,18 +285,22 @@ const EXPAND_EASE = [0.45, 0, 0.55, 1] as const;
 
 const SCENES_TRANSITION = { duration: 0.36, ease: EXPAND_EASE };
 
+// The lights list is quick, and a slow start then makes the middle feel like a
+// jump. Starting at once and settling gently reads smoother at this length.
+const LIST_EASE = [0.33, 1, 0.68, 1] as const;
+
 const LIGHTS_LIST_VARIANTS = {
   open: {
     height: "auto",
     transition: {
-      height: { duration: 0.3, ease: EXPAND_EASE },
+      height: { duration: 0.3, ease: LIST_EASE },
       delayChildren: 0.05,
       staggerChildren: 0.02,
     },
   },
   collapsed: {
     height: 0,
-    transition: { height: { duration: 0.24, ease: EXPAND_EASE } },
+    transition: { height: { duration: 0.24, ease: LIST_EASE } },
   },
 };
 
@@ -304,12 +308,12 @@ const LIGHTS_ENTRY_VARIANTS = {
   open: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.2, ease: EXPAND_EASE },
+    transition: { duration: 0.2, ease: LIST_EASE },
   },
   collapsed: {
     opacity: 0,
     y: -8,
-    transition: { duration: 0.16, ease: EXPAND_EASE },
+    transition: { duration: 0.16, ease: LIST_EASE },
   },
 };
 
