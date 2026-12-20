@@ -151,7 +151,7 @@ export function TrayDisplayComfort({
   return (
     <div className="flex flex-col gap-2.5">
       <section
-        aria-label="Display comfort"
+        aria-label="Screen comfort"
         className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/85 px-3 py-3 shadow-xs"
       >
         <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export function TrayDisplayComfort({
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-sm font-medium leading-tight">
-              Display comfort
+              Screen comfort
             </h2>
             <p className="truncate text-[11px] leading-tight text-muted-foreground">
               {controlLabel(status)}
@@ -180,7 +180,7 @@ export function TrayDisplayComfort({
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label="Open Display comfort in Mote Desktop"
+                  aria-label="Open Screen comfort in Mote Desktop"
                   onClick={openDisplaySettings}
                 >
                   <Maximize2 className="size-3.5" />
@@ -194,7 +194,7 @@ export function TrayDisplayComfort({
             size="sm"
             variant="secondary"
             aria-label={
-              status.paused ? "Resume display comfort" : "Pause display comfort"
+              status.paused ? "Resume screen comfort" : "Pause screen comfort"
             }
             disabled={busy}
             onClick={() => {
@@ -260,7 +260,7 @@ export function TrayDisplayComfort({
                 </span>
               </div>
               <Slider
-                aria-label="Display warmth"
+                aria-label="Screen warmth"
                 getAriaValueText={(value) => `${value} kelvin`}
                 value={[profile.kelvin]}
                 min={MIN_KELVIN}
@@ -282,7 +282,7 @@ export function TrayDisplayComfort({
                 </span>
               </div>
               <Slider
-                aria-label="Display brightness"
+                aria-label="Screen brightness"
                 getAriaValueText={(value) => `${value} percent`}
                 value={[profile.brightness]}
                 min={0}
@@ -354,7 +354,7 @@ export function TrayDisplayComfort({
 
       {status.scheduled && (
         <section
-          aria-label="Display shortcuts"
+          aria-label="Screen shortcuts"
           className="flex flex-col gap-1.5 rounded-xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2 pb-0.5">

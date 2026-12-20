@@ -166,7 +166,7 @@ impl Settings {
             );
         }
         if self.fade_millis > 10_000 {
-            return Err("Choose a display fade of up to ten seconds.".into());
+            return Err("Choose a screen fade of up to ten seconds.".into());
         }
         if !(50..=1000).contains(&self.warmth_step) || !(1..=25).contains(&self.brightness_step) {
             return Err(
@@ -183,7 +183,7 @@ impl Settings {
         for link in &self.links {
             link.profile.validate()?;
             if link.source == Source::PcSync || !seen.insert(link.source) {
-                return Err("Choose one display profile per automation type.".into());
+                return Err("Choose one screen setting per automation type.".into());
             }
         }
         Ok(())
@@ -318,7 +318,7 @@ impl Controller {
         persist_paused: impl FnOnce(bool) -> Result<(), String>,
     ) -> Result<(), String> {
         if !self.settings.enabled {
-            return Err("Turn on Display comfort to adjust the display.".into());
+            return Err("Turn on Screen comfort to adjust the display.".into());
         }
         profile.validate()?;
         self.set_paused(false, persist_paused)?;
@@ -340,7 +340,7 @@ impl Controller {
         persist_paused: impl FnOnce(bool) -> Result<(), String>,
     ) -> Result<(), String> {
         if !self.settings.enabled {
-            return Err("Enable Display comfort to use this shortcut.".into());
+            return Err("Enable Screen comfort to use this shortcut.".into());
         }
         self.set_paused(false, persist_paused)?;
         self.clear_preview();
@@ -564,14 +564,14 @@ fn display_conflict(night_light_confirmed_off: bool) -> Option<Conflict> {
         return Some(Conflict {
             control: Control::OtherApp,
             competing_app: Some(app.into()),
-            message: format!("Quit {app} to use Display comfort."),
+            message: format!("Quit {app} to use Screen comfort."),
         });
     }
     match windows::night_light_on() {
         Some(true) => Some(Conflict {
             control: Control::Windows,
             competing_app: None,
-            message: "Turn off Night light in Windows settings to use Display comfort.".into(),
+            message: "Turn off Night light in Windows settings to use Screen comfort.".into(),
         }),
         None if !night_light_confirmed_off => Some(Conflict {
             control: Control::Unknown,
@@ -587,7 +587,7 @@ fn display_conflict(_: bool) -> Option<Conflict> {
     Some(Conflict {
         control: Control::Unavailable,
         competing_app: None,
-        message: "Display comfort is only available on Windows.".into(),
+        message: "Screen comfort is only available on Windows.".into(),
     })
 }
 
@@ -849,7 +849,7 @@ pub fn control_display_comfort(
     if starting_preview && status.control != Control::Preview {
         return Err(status
             .message
-            .unwrap_or_else(|| "The display could not start the preview.".into()));
+            .unwrap_or_else(|| "The screen could not start the preview.".into()));
     }
     Ok(status)
 }

@@ -65,13 +65,13 @@ const controlLabels = {
   paused: "Paused",
   windows: "Windows Night light is on",
   unknown: "Windows Night light status is unavailable",
-  otherApp: "Another display app is running",
+  otherApp: "Another screen app is running",
   schedule: "Following schedule",
   manual: "Changed by you",
   offset: "Changed by shortcut",
-  preview: "Previewing display",
+  preview: "Previewing",
   automation: "Controlled by automation",
-  unavailable: "Display adjustment unavailable",
+  unavailable: "Can’t change this screen",
 };
 
 export interface DisplayStatus {
@@ -195,7 +195,7 @@ function parseStatus(value: unknown): DisplayStatus {
       typeof value.competingApp !== "string") ||
     (value.message !== null && typeof value.message !== "string")
   ) {
-    throw new Error("Mote returned an invalid display status.");
+    throw new Error("Mote returned an invalid screen status.");
   }
   const {
     control,
@@ -233,7 +233,7 @@ function parseStatus(value: unknown): DisplayStatus {
 
 function parseData(value: unknown): DisplayData {
   if (!isRecord(value) || !isSettings(value.settings)) {
-    throw new Error("Mote returned invalid display settings.");
+    throw new Error("Mote returned invalid screen settings.");
   }
   return { settings: value.settings, status: parseStatus(value.status) };
 }

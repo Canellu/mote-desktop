@@ -137,7 +137,7 @@ export function DisplayComfortScreen() {
   if (!settings || !status)
     return (
       <p role="status" className="text-muted-foreground">
-        {error ?? "Loading display controls…"}
+        {error ?? "Loading screen controls…"}
       </p>
     );
   const View = status.scheduled ? DisplaySchedule : DisplayByHand;
@@ -148,7 +148,7 @@ export function DisplayComfortScreen() {
   );
 }
 
-/** Display comfort on Pro: a day and night level that change by themselves. */
+/** Screen comfort on Pro: a day and night level that change by themselves. */
 function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
   const actionsSlot = usePageActionsSlot((state) => state.slot);
   const [draft, setDraft] = useState<Partial<DisplaySettings>>({});
@@ -366,7 +366,7 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
   return (
     <>
       <SettingsStack>
-        <SettingsSection title="Display">
+        <SettingsSection title="Screen">
           <DisplayPower
             display={display}
             settings={settings}
@@ -406,7 +406,7 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
                   { value: "sun", label: "Sunrise and sunset" },
                   { value: "fixed", label: "Fixed times" },
                 ]}
-                ariaLabel="Display schedule"
+                ariaLabel="Screen schedule"
                 layoutId="display-schedule-mode"
                 onValueChange={(timing) => update({ timing })}
               />
@@ -618,9 +618,9 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
           ) : (
             <p className="text-sm text-muted-foreground">
               {!settings.enabled
-                ? "Turn on Display comfort to adjust the display."
+                ? "Turn on Screen comfort to adjust the screen."
                 : status.paused
-                  ? "Resume Display comfort to adjust the display."
+                  ? "Resume Screen comfort to adjust the screen."
                   : "Adjustments are unavailable right now."}
             </p>
           )}
@@ -665,7 +665,7 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
             />
             <LabeledSlider
               label="On/off fade"
-              description="How slowly the screen changes when you turn Display comfort on or off, or pause it."
+              description="How slowly the screen changes when you turn Screen comfort on or off, or pause it."
               valueText={
                 config.fadeMillis === 0
                   ? "Instant"

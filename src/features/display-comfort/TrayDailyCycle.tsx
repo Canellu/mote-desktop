@@ -158,9 +158,7 @@ export function TrayDailyCycle({
             </>
           ) : (
             <span className="text-xs font-medium text-foreground">
-              {paused
-                ? "Original display settings"
-                : "Display outside Mote control"}
+              {paused ? "Your normal screen" : "Screen outside Mote control"}
             </span>
           )}
         </div>

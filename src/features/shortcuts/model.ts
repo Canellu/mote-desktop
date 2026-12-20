@@ -2,7 +2,7 @@ export interface LightShortcut {
   id: string;
   accelerator: string;
   bridgeId: string;
-  /** "display" is a Display comfort step; `targetId` names which. */
+  /** "display" is a Screen comfort step; `targetId` names which. */
   targetKind: "light" | "room" | "zone" | "scene" | "display";
   targetId: string;
   targetName: string;
@@ -12,11 +12,11 @@ export interface LightShortcut {
 }
 
 export const displayAdjustments = {
-  brighter: "Increase display brightness",
-  dimmer: "Decrease display brightness",
-  warmer: "Make display warmer",
-  cooler: "Make display cooler",
-  reset: "Return display to schedule",
+  brighter: "Make screen brighter",
+  dimmer: "Make screen dimmer",
+  warmer: "Make screen warmer",
+  cooler: "Make screen cooler",
+  reset: "Return screen to schedule",
 };
 
 // Validate structure only; the native registrar decides key support and availability.

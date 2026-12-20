@@ -96,7 +96,7 @@ interface AppHeaderProps {
   /** The Automations entry point, on Home beside Settings. */
   showAutomations?: boolean;
   onOpenAutomations?: () => void;
-  /** The Display comfort entry point, on Home. */
+  /** The Screen comfort entry point, on Home. */
   onOpenDisplayComfort?: () => void;
   /** Automations changing lights right now; marks the Automations button. */
   runningAutomations?: string[];
@@ -613,7 +613,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     {onOpenDisplayComfort && (
                       <HeaderNavButton
                         icon={SunMoon}
-                        label="Display comfort"
+                        label="Screen comfort"
                         onClick={onOpenDisplayComfort}
                       />
                     )}

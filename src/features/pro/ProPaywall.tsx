@@ -28,7 +28,7 @@ const LEAD: Record<ProFeature, string> = {
   global_shortcuts: "Shortcuts are part of Mote Pro",
   local_automation: "Automations are part of Mote Pro",
   multiple_sync_boxes: "A second Sync Box is part of Mote Pro",
-  display_comfort: "Automatic display comfort is part of Mote Pro",
+  display_comfort: "Automatic screen comfort is part of Mote Pro",
   trial_ended: "Your Pro trial has ended",
   general: "Everything Mote can do",
 };
@@ -70,7 +70,7 @@ const INCLUDED = [
   },
   {
     icon: SunMoon,
-    title: "Automatic display comfort",
+    title: "Automatic screen comfort",
     detail: "Your screen warms and dims at set times or with the sun.",
   },
   {

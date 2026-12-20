@@ -7,13 +7,13 @@ import { DisplayPower, type DisplayViewProps } from "./DisplayPower";
 import { isBlockingDisplayControl, useLiveProfile } from "./model";
 import { ProfileFields } from "./ProfileFields";
 
-/** Display comfort on Free: one level, set by hand, that stays. */
+/** Screen comfort on Free: one level, set by hand, that stays. */
 export function DisplayByHand({ display, settings, status }: DisplayViewProps) {
   const live = useLiveProfile(display.control);
 
   return (
     <SettingsStack>
-      <SettingsSection title="Display">
+      <SettingsSection title="Screen">
         <DisplayPower
           display={display}
           settings={settings}
@@ -23,7 +23,7 @@ export function DisplayByHand({ display, settings, status }: DisplayViewProps) {
         />
         {settings.enabled && !isBlockingDisplayControl(status.control) && (
           <ProfileFields
-            title="Display"
+            title="Screen"
             profile={live.draft ?? settings.byHand}
             onChange={(profile) => void live.change(profile)}
           />

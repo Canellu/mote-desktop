@@ -163,9 +163,9 @@ fn menu(app: &AppHandle, focus: &FocusStatus) -> tauri::Result<Menu<tauri::Wry>>
         .tray_paused()
         .map(|paused| {
             let (id, label) = if paused {
-                ("display-resume", "Resume display comfort")
+                ("display-resume", "Resume screen comfort")
             } else {
-                ("display-pause", "Pause display comfort")
+                ("display-pause", "Pause screen comfort")
             };
             MenuItem::with_id(app, id, label, true, None::<&str>)
         })

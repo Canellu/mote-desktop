@@ -486,7 +486,7 @@ const ShellHeader: React.FC = () => {
     ? entertainmentAreas.find((area) => area.id === activeSyncAreaId)
     : null;
   const title = onDisplayComfort
-    ? "Display comfort"
+    ? "Screen comfort"
     : onDeviceDiscovery
       ? "Add devices"
       : onWidgetWizard
@@ -953,7 +953,7 @@ export const RootLayout: React.FC = () => {
   // Double-clicking a widget control card jumps here: open the targeted
   // room/zone's Space screen. We land on the space itself (no inspector pane) —
   // the same view you'd get tapping the space on Home. The taskbar
-  // panel also opens Display comfort this way.
+  // panel also opens Screen comfort this way.
   useEffect(() => {
     const unlisten = listen<{ kind: string; id: string }>(
       "open-widget-target",

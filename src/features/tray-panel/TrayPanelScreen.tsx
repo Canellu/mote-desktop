@@ -188,7 +188,7 @@ const TRAY_TABS: ReadonlyArray<{
   Icon: LucideIcon;
 }> = [
   { id: "lights", label: "Lights", Icon: Lightbulb },
-  { id: "display", label: "Display", Icon: Monitor },
+  { id: "display", label: "Screen", Icon: Monitor },
 ];
 
 const TAB_GROW_MS = 220;
@@ -206,7 +206,7 @@ const TAB_PILL_TRANSITION = {
 
 /**
  * One tab's content. Every pane stays mounted, so content that loads its own
- * data (display comfort) is ready instead of popping in mid-slide.
+ * data (screen comfort) is ready instead of popping in mid-slide.
  * `offset` is the pane's side of the shown tab: -1 left, 0 shown, 1 right.
  */
 function TrayTabPane({

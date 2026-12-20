@@ -49,7 +49,7 @@ export function DisplayPower({
     <div className="grid gap-3">
       <SettingsRow
         keepControlInline
-        title="Display comfort"
+        title="Screen comfort"
         description={
           settings.enabled ? (
             <>
@@ -81,7 +81,7 @@ export function DisplayPower({
             </Button>
           )}
           <Switch
-            aria-label="Display comfort"
+            aria-label="Screen comfort"
             checked={settings.enabled}
             disabled={busy}
             onCheckedChange={(enabled) => {

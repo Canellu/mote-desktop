@@ -224,7 +224,7 @@ export function ShortcutsTab() {
                       Retry
                     </Button>
                   )}
-                  {/* Display shortcuts are changed on the Display comfort page. */}
+                  {/* Display shortcuts are changed on the Screen comfort page. */}
                   {s.targetKind !== "display" && (
                     <Button
                       variant="ghost"
