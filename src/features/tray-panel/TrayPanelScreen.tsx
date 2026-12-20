@@ -1419,10 +1419,11 @@ export const TrayPanelScreen = () => {
                       aria-selected={active}
                       onClick={() => selectTab(id)}
                       className={cn(
-                        "relative inline-flex h-7 items-center justify-center rounded-md text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        // Colors change over the pill's slide, not ahead of it.
+                        "relative inline-flex h-7 items-center justify-center rounded-md text-xs font-medium transition-colors duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         active
                           ? "text-foreground"
-                          : "text-muted-foreground hover:text-foreground",
+                          : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
                       )}
                     >
                       {active && (
@@ -1437,10 +1438,7 @@ export const TrayPanelScreen = () => {
                         />
                       )}
                       <span className="relative inline-flex items-center gap-1.5">
-                        <Icon
-                          className="size-3.5"
-                          strokeWidth={active ? 2.25 : 2}
-                        />
+                        <Icon className="size-3.5" />
                         {label}
                       </span>
                     </button>
