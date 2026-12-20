@@ -92,6 +92,7 @@ import {
   motion,
   MotionConfig,
   useReducedMotion,
+  type Variants,
 } from "motion/react";
 import {
   type CSSProperties,
@@ -293,17 +294,22 @@ const LIST_CLOSE_EASE = [0.4, 0, 0.2, 1] as const;
 
 // The lights stay fully visible while the list unfolds or folds over them.
 // Fading them on their own left an empty gap that then opened or dropped shut.
+// Longer lists get a little more time so a short and a long list feel alike,
+// without long ones dragging.
+const lightsListSeconds = (count: number) =>
+  Math.min(0.35, 0.2 + (count - 1) * 0.03);
+
 const LIGHTS_LIST_VARIANTS = {
-  open: {
+  open: (seconds: number) => ({
     height: "auto",
-    transition: { height: { duration: 0.3, ease: LIST_EASE } },
-  },
+    transition: { height: { duration: seconds, ease: LIST_EASE } },
+  }),
   collapsed: { height: 0 },
-  closing: {
+  closing: (seconds: number) => ({
     height: 0,
-    transition: { height: { duration: 0.3, ease: LIST_CLOSE_EASE } },
-  },
-};
+    transition: { height: { duration: seconds, ease: LIST_CLOSE_EASE } },
+  }),
+} satisfies Variants;
 
 interface QuickSpaceCardProps {
   roomZone: HueRoomZone;
@@ -578,6 +584,7 @@ const QuickSpaceCard = ({
                 <motion.div
                   key="lights"
                   variants={LIGHTS_LIST_VARIANTS}
+                  custom={lightsListSeconds(members.length)}
                   initial="collapsed"
                   animate="open"
                   exit="closing"
