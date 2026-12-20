@@ -18,6 +18,8 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
   lights are restored cleanly on exit.
 - The taskbar fly-in now updates immediately when you change Mote's light, dark,
   or system theme instead of keeping the theme from startup.
+- Kept the gap between page content and the open inspector pane consistent
+  across window widths and interface densities.
 
 ## [0.13.0] - 2026-11-23
 

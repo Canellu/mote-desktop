@@ -92,20 +92,24 @@ const useActiveSpace = (): HueRoomZone | null => {
   );
 };
 
-const getInspectorPaneWidth = () => {
-  const rootFontSize = Number.parseFloat(
-    getComputedStyle(document.documentElement).fontSize,
-  );
-  return Math.min(
+// Keep a consistent gap between the content edge and the open inspector pane
+// across every density (`--page-gutter-x`) and narrow-window breakpoint.
+const PANE_GAP = 16;
+
+const getInspectorMetrics = () => {
+  const styles = getComputedStyle(document.documentElement);
+  const rootFontSize = Number.parseFloat(styles.fontSize) || 16;
+  const rawGutter = styles.getPropertyValue("--page-gutter-x").trim();
+  const contentGutter = rawGutter.endsWith("rem")
+    ? Number.parseFloat(rawGutter) * rootFontSize
+    : Number.parseFloat(rawGutter) || 36;
+  const paneWidth = Math.min(
     28 * rootFontSize,
     Math.max(20 * rootFontSize, innerWidth * 0.4),
   );
+  const reach = paneWidth - Math.max(0, contentGutter - PANE_GAP);
+  return { paneWidth, reach };
 };
-
-// The content keeps its `pr-12` gutter whether or not the pane is open; the
-// open pane tucks into all but PANE_GAP of it, so no padding snaps as it moves.
-const CONTENT_GUTTER = 48;
-const PANE_GAP = 8;
 
 /**
  * Drives the inspector pane from one 0–1 progress value, so the width it takes
@@ -115,8 +119,7 @@ const PANE_GAP = 8;
  */
 const useInspectorPane = (open: boolean) => {
   const reduceMotion = useReducedMotion();
-  const [paneWidth, setPaneWidth] = useState(getInspectorPaneWidth);
-  const reach = paneWidth - (CONTENT_GUTTER - PANE_GAP);
+  const [{ paneWidth, reach }, setMetrics] = useState(getInspectorMetrics);
   const progress = useMotionValue(open ? 1 : 0);
   const [settle, setSettle] = useState<InspectorSettle | null>(null);
   const [wasOpen, setWasOpen] = useState(open);
@@ -137,9 +140,17 @@ const useInspectorPane = (open: boolean) => {
   }
 
   useEffect(() => {
-    const updatePaneWidth = () => setPaneWidth(getInspectorPaneWidth());
-    window.addEventListener("resize", updatePaneWidth);
-    return () => window.removeEventListener("resize", updatePaneWidth);
+    const updateMetrics = () => setMetrics(getInspectorMetrics());
+    window.addEventListener("resize", updateMetrics);
+    const observer = new MutationObserver(updateMetrics);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-density", "style"],
+    });
+    return () => {
+      window.removeEventListener("resize", updateMetrics);
+      observer.disconnect();
+    };
   }, []);
 
   useLayoutEffect(() => {
