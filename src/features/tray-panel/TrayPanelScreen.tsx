@@ -109,6 +109,7 @@ import {
   type TrayPanelConfig,
   type TraySpacePreference,
 } from "./trayPanelConfig";
+import { isTileControl, useOpenOnDoubleClick } from "./useOpenOnDoubleClick";
 
 const TRAY_PANEL_VISIBILITY_EVENT = "tray-panel-visibility";
 
@@ -305,12 +306,6 @@ const LIGHTS_ENTRY_VARIANTS = {
   },
 };
 
-const isTileControl = (target: EventTarget) =>
-  target instanceof Element &&
-  target.closest(
-    'button,input,a,[role="slider"],[role="switch"],[data-slot="slider"]',
-  ) != null;
-
 interface QuickSpaceCardProps {
   roomZone: HueRoomZone;
   members: HueLight[];
@@ -379,6 +374,7 @@ const QuickSpaceCard = ({
   const scenesAvailable = scenes.length > 0 && !fullSync;
   const hasLights = members.length > 0;
   const lightsLabel = `${members.length} ${members.length === 1 ? "light" : "lights"}`;
+  const openOnDoubleClick = useOpenOnDoubleClick(onOpen);
   const toggleLightsFromTile = (event: ReactMouseEvent) => {
     if (!isTileControl(event.target)) onToggleLights();
   };
@@ -420,10 +416,6 @@ const QuickSpaceCard = ({
           fullSync &&
             "bg-gradient-to-r from-indigo-500/22 via-fuchsia-500/20 to-amber-500/20",
         )}
-        onDoubleClick={(event) => {
-          if (isTileControl(event.target)) return;
-          onOpen();
-        }}
         style={
           lit && tile.background
             ? ({
@@ -572,7 +564,11 @@ const QuickSpaceCard = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <section aria-label={roomZone.name} className="flex flex-col">
+      <section
+        aria-label={roomZone.name}
+        onClick={openOnDoubleClick}
+        className="flex flex-col"
+      >
         {card}
         <div className="ml-4 flex flex-col border-l border-border/80 pl-2">
           <AnimatePresence initial={false}>

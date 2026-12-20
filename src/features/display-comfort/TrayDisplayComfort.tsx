@@ -1,24 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState, type CSSProperties } from "react";
-import {
-  Keyboard,
-  Maximize2,
-  Monitor,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
+import { Keyboard, Monitor, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { displayAdjustments, shortcutLabel } from "@/features/shortcuts/model";
 import {
   readSavedShortcuts,
   SHORTCUTS_STORAGE_KEY,
 } from "@/features/shortcuts/store";
+import { useOpenOnDoubleClick } from "@/features/tray-panel/useOpenOnDoubleClick";
 import { cn } from "@/lib/utils";
 import { temperatureWheelColor } from "@/features/space-screen/utils/wheel-color";
 import { MAX_KELVIN, MIN_KELVIN } from "./cycleGeometry";
@@ -127,6 +117,7 @@ export function TrayDisplayComfort({
   const { settings, status, busy, error, control, openNightLight } = display;
   const { draft, change, clear: clearPending } = useLiveProfile(control);
   const shortcutBindings = useDisplayShortcutBindings(active);
+  const openOnDoubleClick = useOpenOnDoubleClick(openDisplaySettings);
 
   if (!status?.enabled) return null;
 
@@ -152,7 +143,8 @@ export function TrayDisplayComfort({
     <div className="flex flex-col gap-2.5">
       <section
         aria-label="Screen comfort"
-        className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/85 px-3 py-3 shadow-xs"
+        onClick={openOnDoubleClick}
+        className="flex select-none flex-col gap-3 rounded-xl border border-border/70 bg-card/85 px-3 py-3 shadow-xs"
       >
         <div className="flex items-center gap-2">
           <span
@@ -173,22 +165,6 @@ export function TrayDisplayComfort({
               {controlLabel(status)}
             </p>
           </div>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Open Screen comfort in Mote Desktop"
-                  onClick={openDisplaySettings}
-                >
-                  <Maximize2 className="size-3.5" />
-                </Button>
-              }
-            />
-            <TooltipContent side="bottom">Open in Mote Desktop</TooltipContent>
-          </Tooltip>
           <Button
             type="button"
             size="sm"
@@ -355,7 +331,8 @@ export function TrayDisplayComfort({
       {status.scheduled && (
         <section
           aria-label="Screen shortcuts"
-          className="flex flex-col gap-1.5 rounded-xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-xs"
+          onClick={openOnDoubleClick}
+          className="flex select-none flex-col gap-1.5 rounded-xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2 pb-0.5">
             <div className="flex items-center gap-1.5">
