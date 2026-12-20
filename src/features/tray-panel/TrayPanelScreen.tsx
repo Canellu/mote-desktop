@@ -288,6 +288,8 @@ const SCENES_TRANSITION = { duration: 0.36, ease: EXPAND_EASE };
 // The lights list is quick, and a slow start then makes the middle feel like a
 // jump. Starting at once and settling gently reads smoother at this length.
 const LIST_EASE = [0.33, 1, 0.68, 1] as const;
+// Closing moves the tile down, so a fast start reads as a drop.
+const LIST_CLOSE_EASE = [0.4, 0, 0.2, 1] as const;
 
 const LIGHTS_LIST_VARIANTS = {
   open: {
@@ -300,7 +302,7 @@ const LIGHTS_LIST_VARIANTS = {
   },
   collapsed: {
     height: 0,
-    transition: { height: { duration: 0.24, ease: LIST_EASE } },
+    transition: { height: { duration: 0.3, ease: LIST_CLOSE_EASE } },
   },
 };
 
