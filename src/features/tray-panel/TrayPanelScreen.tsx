@@ -291,33 +291,17 @@ const LIST_EASE = [0.33, 1, 0.68, 1] as const;
 // Closing moves the tile down, so a fast start reads as a drop.
 const LIST_CLOSE_EASE = [0.4, 0, 0.2, 1] as const;
 
+// The lights stay fully visible while the list unfolds or folds over them.
+// Fading them on their own left an empty gap that then opened or dropped shut.
 const LIGHTS_LIST_VARIANTS = {
   open: {
     height: "auto",
-    transition: {
-      height: { duration: 0.3, ease: LIST_EASE },
-      delayChildren: 0.05,
-      staggerChildren: 0.02,
-    },
+    transition: { height: { duration: 0.3, ease: LIST_EASE } },
   },
   collapsed: { height: 0 },
-  // Closing has no variant for the lights, so they stay visible while the list
-  // folds over them. Fading them first left an empty gap that then dropped.
   closing: {
     height: 0,
     transition: { height: { duration: 0.3, ease: LIST_CLOSE_EASE } },
-  },
-};
-
-const LIGHTS_ENTRY_VARIANTS = {
-  open: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.2, ease: LIST_EASE },
-  },
-  collapsed: {
-    opacity: 0,
-    y: -8,
   },
 };
 
@@ -601,23 +585,17 @@ const QuickSpaceCard = ({
                 >
                   <div className="flex flex-col gap-2 pt-2">
                     {members.map((light) => (
-                      <motion.div
+                      <QuickLightCard
                         key={light.id}
-                        variants={LIGHTS_ENTRY_VARIANTS}
-                      >
-                        <QuickLightCard
-                          light={light}
-                          synced={syncedLightIds.has(light.id)}
-                          showBrightness={preference.showBrightness}
-                          hueEventRevision={hueEventRevision}
-                          onTogglePower={(nextOn) =>
-                            onLightPower(light, nextOn)
-                          }
-                          onBrightness={(pct, phase) =>
-                            onLightBrightness(light, pct, phase)
-                          }
-                        />
-                      </motion.div>
+                        light={light}
+                        synced={syncedLightIds.has(light.id)}
+                        showBrightness={preference.showBrightness}
+                        hueEventRevision={hueEventRevision}
+                        onTogglePower={(nextOn) => onLightPower(light, nextOn)}
+                        onBrightness={(pct, phase) =>
+                          onLightBrightness(light, pct, phase)
+                        }
+                      />
                     ))}
                   </div>
                 </motion.div>
