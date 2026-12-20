@@ -5,14 +5,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { usePageActionsSlot } from "@/stores/PageActionsSlot";
 import {
   SettingsReveal,
@@ -22,20 +14,15 @@ import {
 } from "@/features/settings-screen/components/SettingsList";
 import { SegmentedControl } from "@/features/settings-screen/components/SegmentedControl";
 import { describeCommandError } from "@/lib/entitlement-errors";
-import {
-  automationLabels,
-  automationSources,
-  shortcutModes,
-  type DisplaySettings,
-  type Profile,
-  useDisplayComfort,
-} from "./model";
+import { type DisplaySettings, type Profile, useDisplayComfort } from "./model";
+import { AutomationLevels } from "./AutomationLevels";
 import { CollapsibleSection, CollapsibleSections } from "./CollapsibleSection";
 import { DailyCycle } from "./DailyCycle";
 import { DisplayByHand } from "./DisplayByHand";
 import { DisplayPower, type DisplayViewProps } from "./DisplayPower";
 import { DisplayShortcuts } from "./DisplayShortcuts";
 import { ProfileFields, ResetSliderButton } from "./ProfileFields";
+import { ShortcutModePicker } from "./ShortcutModePicker";
 
 type Coordinates = { latitude: number; longitude: number };
 type SolarTimes = {
@@ -76,11 +63,13 @@ const PREVIEW_FADE_MS = 800;
 function LabeledSlider({
   label,
   valueText,
+  description,
   resetLabel,
   onReset,
   ...slider
 }: {
   label: string;
+  description?: string;
   valueText: string;
   resetLabel?: string;
   onReset?: () => void;
@@ -96,6 +85,11 @@ function LabeledSlider({
           <span>{valueText}</span>
         </span>
       </span>
+      {description && (
+        <p className="-mt-2 text-sm leading-5 text-muted-foreground">
+          {description}
+        </p>
+      )}
       <Slider aria-label={label} {...slider} />
     </div>
   );
@@ -665,40 +659,13 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
           </DisplayShortcuts>
 
           <CollapsibleSection title="Advanced">
-            <SettingsRow
-              keepControlInline
-              title="Shortcut changes"
-              description={
-                {
-                  offset:
-                    "Shortcuts shift the schedule, which keeps changing underneath, until Back to schedule.",
-                  transition:
-                    "Shortcut changes last until the next scheduled transition.",
-                  hold: "Shortcuts set an exact warmth and brightness that stays until Back to schedule.",
-                }[config.shortcutMode]
-              }
-            >
-              <Select
-                items={shortcutModes}
-                value={config.shortcutMode}
-                onValueChange={(value) => {
-                  if (value) update({ shortcutMode: value });
-                }}
-              >
-                <SelectTrigger className="w-56">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(shortcutModes).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </SettingsRow>
+            <ShortcutModePicker
+              value={config.shortcutMode}
+              onValueChange={(shortcutMode) => update({ shortcutMode })}
+            />
             <LabeledSlider
               label="On/off fade"
+              description="How slowly the screen changes when you turn Display comfort on or off, or pause it."
               valueText={
                 config.fadeMillis === 0
                   ? "Instant"
@@ -719,42 +686,11 @@ function DisplaySchedule({ display, settings, status }: DisplayViewProps) {
             />
           </CollapsibleSection>
 
-          <CollapsibleSection title="Automation links">
-            {automationSources.map((source) => {
-              const link = config.links.find(
-                (entry) => entry.source === source,
-              );
-              const others = config.links.filter(
-                (entry) => entry.source !== source,
-              );
-              const label = automationLabels[source];
-              return (
-                <div key={source} className="grid gap-3">
-                  <SettingsRow keepControlInline title={label}>
-                    <Switch
-                      aria-label={"Link " + label}
-                      checked={Boolean(link)}
-                      onCheckedChange={(linked) =>
-                        update({
-                          links: linked
-                            ? [...others, { source, profile: config.night }]
-                            : others,
-                        })
-                      }
-                    />
-                  </SettingsRow>
-                  {link && (
-                    <ProfileFields
-                      title={label}
-                      profile={link.profile}
-                      onChange={(profile) =>
-                        update({ links: [...others, { source, profile }] })
-                      }
-                    />
-                  )}
-                </div>
-              );
-            })}
+          <CollapsibleSection title="Change with automations">
+            <AutomationLevels
+              config={config}
+              onChange={(links) => update({ links })}
+            />
           </CollapsibleSection>
         </CollapsibleSections>
       </SettingsStack>
