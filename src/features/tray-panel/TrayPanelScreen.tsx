@@ -262,7 +262,8 @@ function TrayTabPane({
         className={cn(
           "flex w-full flex-col gap-2.5 p-3 [grid-area:1/1]",
           !shown && "pointer-events-none",
-          !shown && !leaving && "absolute inset-x-0 top-0",
+          // Pinned to the shown pane's box so it can't make the list scroll.
+          !shown && !leaving && "absolute inset-0 overflow-hidden",
         )}
       >
         {children}
