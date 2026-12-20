@@ -351,7 +351,11 @@ export const GeneralTab = ({
 
           <SettingsRow
             title="Start on login"
-            description="Launch Mote Desktop when you sign in to Windows."
+            description={
+              appSettings && !appSettings.autoStartSupported && import.meta.env.DEV
+                ? "Unavailable in development builds."
+                : "Launch Mote Desktop when you sign in to Windows."
+            }
             keepControlInline
           >
             <Switch

@@ -243,7 +243,7 @@ fn write_stored_settings(app: &AppHandle, settings: &StoredAppSettings) -> Resul
 
 #[cfg(target_os = "windows")]
 fn auto_start_supported() -> bool {
-    true
+    !tauri::is_dev()
 }
 
 #[cfg(not(target_os = "windows"))]
