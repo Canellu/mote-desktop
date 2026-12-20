@@ -184,25 +184,24 @@ const FLY_OUT_TRANSITION = {
   ease: [0.6, 0, 0.8, 0.2] as const,
 };
 
-const SCENES_TRANSITION = {
-  duration: 0.2,
-  ease: [0.1, 0.9, 0.2, 1] as const,
-};
+// The panel sits on the taskbar and grows upward, so opening a tile also moves
+// the tile. A slow start and end let the eye follow it.
+const EXPAND_EASE = [0.45, 0, 0.55, 1] as const;
 
-const LIGHTS_EASE = [0.32, 0.72, 0, 1] as const;
+const SCENES_TRANSITION = { duration: 0.36, ease: EXPAND_EASE };
 
-// Opening a room's lights eases the height open while the cards drop in.
 const LIGHTS_LIST_VARIANTS = {
   open: {
     height: "auto",
     transition: {
-      height: { duration: 0.34, ease: LIGHTS_EASE },
+      height: { duration: 0.5, ease: EXPAND_EASE },
+      delayChildren: 0.12,
       staggerChildren: 0.035,
     },
   },
   collapsed: {
     height: 0,
-    transition: { height: { duration: 0.28, ease: LIGHTS_EASE } },
+    transition: { height: { duration: 0.42, ease: EXPAND_EASE } },
   },
 };
 
@@ -210,12 +209,12 @@ const LIGHTS_ENTRY_VARIANTS = {
   open: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.28, ease: LIGHTS_EASE },
+    transition: { duration: 0.28, ease: EXPAND_EASE },
   },
   collapsed: {
     opacity: 0,
     y: -8,
-    transition: { duration: 0.18, ease: LIGHTS_EASE },
+    transition: { duration: 0.3, ease: EXPAND_EASE },
   },
 };
 
