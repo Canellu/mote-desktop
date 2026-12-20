@@ -99,6 +99,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -299,14 +300,22 @@ const LIST_CLOSE_EASE = [0.4, 0, 0.2, 1] as const;
 const lightsListSeconds = (count: number) =>
   Math.min(0.42, 0.25 + (count - 1) * 0.035);
 
+interface LightsListMotion {
+  seconds: number;
+  list: RefObject<HTMLDivElement | null>;
+}
+
 const LIGHTS_LIST_VARIANTS = {
-  open: (seconds: number) => ({
+  open: ({ seconds }: LightsListMotion) => ({
     height: "auto",
     transition: { height: { duration: seconds, ease: LIST_EASE } },
   }),
   collapsed: { height: 0 },
-  closing: (seconds: number) => ({
-    height: 0,
+  // Closing from "auto" makes Motion measure the list at height 0 for a
+  // moment, which snaps a scrolled fly-in back to the top. Starting from the
+  // measured height skips that.
+  closing: ({ seconds, list }: LightsListMotion) => ({
+    height: [list.current?.offsetHeight ?? 0, 0],
     transition: { height: { duration: seconds, ease: LIST_CLOSE_EASE } },
   }),
 } satisfies Variants;
@@ -380,6 +389,7 @@ const QuickSpaceCard = ({
   const hasLights = members.length > 0;
   const lightsLabel = `${members.length} ${members.length === 1 ? "light" : "lights"}`;
   const ignoreSecondClick = useIgnoreSecondClick();
+  const lightsListRef = useRef<HTMLDivElement>(null);
   const toggleLightsFromTile = (event: ReactMouseEvent) => {
     if (isTileControl(event.target)) return;
     ignoreSecondClick(event);
@@ -584,7 +594,11 @@ const QuickSpaceCard = ({
                 <motion.div
                   key="lights"
                   variants={LIGHTS_LIST_VARIANTS}
-                  custom={lightsListSeconds(members.length)}
+                  ref={lightsListRef}
+                  custom={{
+                    seconds: lightsListSeconds(members.length),
+                    list: lightsListRef,
+                  }}
                   initial="collapsed"
                   animate="open"
                   exit="closing"
