@@ -410,10 +410,7 @@ const QuickSpaceCard = ({
       className={cn(
         "overflow-hidden rounded-xl border bg-card/85 shadow-xs",
         fullSync ? "border-fuchsia-400/35" : "border-border/70",
-        hasLights &&
-          (lit
-            ? "transition-[filter] duration-150 hover:brightness-[1.08]"
-            : "transition-colors hover:border-foreground/20"),
+        hasLights && !lit && "transition-colors hover:border-foreground/20",
       )}
     >
       <div
@@ -429,7 +426,12 @@ const QuickSpaceCard = ({
         className={cn(
           "flex select-none flex-col gap-2.5 px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           hasLights ? "cursor-pointer" : "cursor-default",
-          hasLights && !lit && "hover:bg-foreground/6",
+          // A lit tile's color is an inline background, so its hover shades it
+          // with an inset shadow, which sits under the text and controls.
+          hasLights &&
+            (lit
+              ? "hover:shadow-[inset_0_0_0_999px_rgb(0_0_0/0.07)]"
+              : "hover:bg-foreground/6"),
           TILE_INTERACTION_TRANSITION_CLASS,
           fullSync &&
             "bg-gradient-to-r from-indigo-500/22 via-fuchsia-500/20 to-amber-500/20",
