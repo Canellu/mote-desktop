@@ -347,7 +347,7 @@ impl AutomationRuntime {
         self.closing
             .store(true, std::sync::atomic::Ordering::SeqCst);
         self.focus.lock().expect("focus lock poisoned").session = None;
-        let _ = tauri::async_runtime::block_on(tokio::time::timeout(timeout, async {
+        let restore = async {
             let mut worker = self.worker.lock().await;
             for holder in worker.owners.holders() {
                 if holder != Holder::Away {
@@ -357,7 +357,11 @@ impl AutomationRuntime {
             worker.restores.clear();
             worker.write_retry.clear();
             worker.settle(app, &ranking).await;
-        }));
+        };
+        // The timeout's timer must be created inside the runtime: on exit this
+        // runs on the main thread, outside it, and creating it here panicked.
+        let _ =
+            tauri::async_runtime::block_on(async { tokio::time::timeout(timeout, restore).await });
     }
 }
 

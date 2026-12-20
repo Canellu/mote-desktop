@@ -14,6 +14,8 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - Scroll shadows now show when there is more to see in Settings, setup wizards, widget controls, the taskbar panel, diagnostics and release notes.
 - Feedback buttons stay visible in small windows. Faded edges show when you can scroll for more. The Entertainment Areas heading, device search hint and Sync description fit at higher zoom.
 - Home now reports failed power changes and missing bridge data. Sync offers a retry when entertainment areas fail to load.
+- Fixed a crash when closing Mote Desktop while automations were active, so
+  lights are restored cleanly on exit.
 
 ## [0.13.0] - 2026-11-23
 
