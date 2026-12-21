@@ -4,11 +4,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { useGlobalKeyboardShortcut } from "@/hooks/useGlobalKeyboardShortcut";
+import { applyTheme } from "@/lib/apply-theme";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type ResolvedThemeMode = "light" | "dark";
@@ -71,13 +73,10 @@ export const ThemeProvider = ({
     return () => media.removeEventListener("change", onChange);
   }, []);
 
-  useEffect(() => {
+  // Before paint, so colors computed in React and in CSS change together.
+  useLayoutEffect(() => {
     if (!manageDocument) return;
-    document.documentElement.classList.toggle(
-      "dark",
-      resolvedThemeMode === "dark",
-    );
-    document.documentElement.style.colorScheme = resolvedThemeMode;
+    applyTheme(resolvedThemeMode);
   }, [resolvedThemeMode, manageDocument]);
 
   // Keep prewarmed secondary windows (like the tray flyout) in sync when

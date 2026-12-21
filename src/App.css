@@ -409,6 +409,14 @@
   }
 }
 
+/* A theme switch lands in one frame; see src/lib/apply-theme.ts. */
+:root[data-theme-switching],
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition: none !important;
+}
+
 .tile-brightness-slider {
   --tile-slider-track-alpha-effective: var(--tile-slider-track-alpha, 0.2);
 }

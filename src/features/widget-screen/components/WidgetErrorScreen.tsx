@@ -5,9 +5,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { applyTheme } from "@/lib/apply-theme";
 import { cn } from "@/lib/utils";
 import { ChevronDown, RotateCcw, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { resolveWidgetTheme, widgetShellStyle } from "../widgetShell";
 
 interface WidgetErrorScreenProps {
@@ -53,11 +54,7 @@ export const WidgetErrorScreen = ({
   // Mirror WidgetScreen: drive the document's `.dark` class and color-scheme so
   // Tailwind `dark:` variants resolve while the inline shell tokens override the
   // token values for this subtree.
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
-    root.style.colorScheme = theme;
-  }, [theme]);
+  useLayoutEffect(() => applyTheme(theme), [theme]);
 
   const shellStyle = useMemo(() => widgetShellStyle(theme), [theme]);
 

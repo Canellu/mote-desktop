@@ -6,6 +6,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useEntitlements } from "@/context/EntitlementContext";
+import { applyTheme } from "@/lib/apply-theme";
 import { cn } from "@/lib/utils";
 import { EntertainmentStoreEffects } from "@/stores/EntertainmentStore";
 import {
@@ -710,11 +711,7 @@ export const WidgetScreen = ({ widgetId }: { widgetId: string }) => {
   // resolved theme rather than the app theme. ThemeProvider is told not to
   // manage the document in widget windows (see `main.tsx`), so this is the only
   // writer and the app's stored theme is never touched.
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
-    root.style.colorScheme = theme;
-  }, [theme]);
+  useLayoutEffect(() => applyTheme(theme), [theme]);
 
   useEffect(() => {
     const unlisten = listen("widget-flash", () => {

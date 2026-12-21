@@ -25,6 +25,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ### Fixes
 
+- Switching between light and dark now changes the whole window at once instead of piece by piece.
 - Turning a room or zone back on returns each light to its last brightness instead of 100%.
 - When a light, color or scene change fails, Mote says so and shows the real state of your lights once the bridge responds again.
 - When lights change outside Mote, such as from a switch or the Hue app, right after you changed them in Mote, Mote now shows the change. It could stay wrong for several minutes.
