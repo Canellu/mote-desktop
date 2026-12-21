@@ -225,7 +225,7 @@ function TrayTabPane({
   children,
 }: {
   offset: number;
-  /** Move without sliding, for the reset to Lights while the panel is hidden. */
+  /** Move without sliding, for the reset to Lights as the panel opens. */
   instant: boolean;
   children: ReactNode;
 }) {
@@ -951,18 +951,17 @@ export const TrayPanelScreen = () => {
         const { open, anchor: nextAnchor } = event.payload;
         setAnchor(nextAnchor);
         setIsVisible(open);
-        // Reset on close too, so the panel is already on Lights when it shows.
-        setInstantTabs(true);
-        setChosenTab("lights");
+        // Reset only on open: the panel is still on screen while it slides out.
         if (open) {
+          setInstantTabs(true);
+          setChosenTab("lights");
+          setIsEditing(false);
           setScenesOverrides(new Map());
           setLightsOverrides(new Map());
           setOpenCount((count) => count + 1);
           setLockedHeight(null);
           void loadAll();
           void reloadDisplay();
-        } else {
-          setIsEditing(false);
         }
       },
     );
@@ -1339,7 +1338,8 @@ export const TrayPanelScreen = () => {
               </Tooltip>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            {/* Keyed by opening, like the tab bar, so customizing leaves no fade behind. */}
+            <div key={openCount} className="flex shrink-0 items-center gap-1.5">
               {roomZones.length > 0 && (
                 <Tooltip>
                   <TooltipTrigger
@@ -1415,6 +1415,7 @@ export const TrayPanelScreen = () => {
           {!isEditing && displayEnabled && (
             <div className="shrink-0 border-b border-border/70 px-3 py-2">
               <div
+                key={openCount} // A new bar, so the last tab's color doesn't fade out on open.
                 role="tablist"
                 aria-label="Panel sections"
                 className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-foreground/6 p-0.5"
