@@ -35,13 +35,7 @@ import {
   SceneRailItem,
   WidgetSceneCard,
 } from "@/features/widget-screen/components/SceneCardRail";
-import {
-  activeTileTheme,
-  TILE_BRIGHTNESS_SLIDER_CLASS,
-  TILE_INTERACTION_TRANSITION_CLASS,
-  TILE_POWER_SWITCH_CLASS,
-} from "@/lib/tile-theme";
-import { UI_EASE_MS } from "@/lib/transitions";
+import { TILE_BRIGHTNESS_SLIDER_CLASS } from "@/lib/tile-theme";
 import { cn } from "@/lib/utils";
 import {
   EntertainmentStoreEffects,
@@ -53,7 +47,6 @@ import {
 } from "@/stores/HueResourcesStore";
 import type { HueLight, HueRoomZone, HueScene } from "@/types/hue";
 import {
-  closestCenter,
   DndContext,
   type DragEndEvent,
   PointerSensor,
@@ -96,8 +89,6 @@ import {
 } from "motion/react";
 import {
   type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -107,6 +98,7 @@ import {
   useState,
 } from "react";
 import { QuickLightCard } from "./QuickLightCard";
+import { CardHeader, CardIcon, CardTitle } from "./TrayCardParts";
 import {
   DEFAULT_SPACE_PREFERENCE,
   EMPTY_TRAY_PANEL_CONFIG,
@@ -117,8 +109,18 @@ import {
   type TrayPanelConfig,
   type TraySpacePreference,
 } from "./trayPanelConfig";
+import {
+  keepInList,
+  leadingEdgeCollision,
+  useSettleOnDrop,
+} from "./traySorting";
+import {
+  litTile,
+  TRAY_CARD_CLASS,
+  TRAY_POWER_MS,
+  TRAY_SWITCH_CLASS,
+} from "./trayStyles";
 import { useIgnoreSecondClick } from "./useIgnoreSecondClick";
-import { isTileControl } from "./useOpenOnDoubleClick";
 
 const TRAY_PANEL_VISIBILITY_EVENT = "tray-panel-visibility";
 
@@ -204,8 +206,6 @@ const TRAY_TABS: ReadonlyArray<{
 /** After the slide-out and the native hide (HIDE_ANIMATION_MS in tray_panel.rs). */
 const RESET_AFTER_CLOSE_MS = 200;
 
-const TAB_GROW_MS = 220;
-
 const TAB_CONTENT_TRANSITION = {
   duration: 0.34,
   ease: [0.32, 0.72, 0, 1] as const,
@@ -285,44 +285,71 @@ const FLY_OUT_TRANSITION = {
   ease: [0.6, 0, 0.8, 0.2] as const,
 };
 
-// The panel sits on the taskbar and grows upward, so opening a tile also moves
-// the tile. A slow start and end let the eye follow it.
-const EXPAND_EASE = [0.45, 0, 0.55, 1] as const;
-
-const SCENES_TRANSITION = { duration: 0.36, ease: EXPAND_EASE };
-
-// The lights list is quick, and a slow start then makes the middle feel like a
-// jump. Starting at once and settling gently reads smoother at this length.
-const LIST_EASE = [0.33, 1, 0.68, 1] as const;
+// Starts at once and settles gently, so the quick middle doesn't feel like a jump.
+const UNFOLD_EASE = [0.33, 1, 0.68, 1] as const;
 // Closing moves the tile down, so a fast start reads as a drop.
-const LIST_CLOSE_EASE = [0.4, 0, 0.2, 1] as const;
+const FOLD_EASE = [0.4, 0, 0.2, 1] as const;
 
-// The lights stay fully visible while the list unfolds or folds over them.
-// Fading them on their own left an empty gap that then opened or dropped shut.
+const SCENES_SECONDS = 0.28;
+
 // Longer lists get a little more time so a short and a long list feel alike,
 // without long ones dragging.
-const lightsListSeconds = (count: number) =>
+const itemsListSeconds = (count: number) =>
   Math.min(0.42, 0.25 + (count - 1) * 0.035);
 
-interface LightsListMotion {
+interface UnfoldMotion {
   seconds: number;
-  list: RefObject<HTMLDivElement | null>;
+  content: RefObject<HTMLDivElement | null>;
 }
 
-const LIGHTS_LIST_VARIANTS = {
-  open: ({ seconds }: LightsListMotion) => ({
+const UNFOLD_VARIANTS = {
+  open: ({ seconds }: UnfoldMotion) => ({
     height: "auto",
-    transition: { height: { duration: seconds, ease: LIST_EASE } },
+    transition: { height: { duration: seconds, ease: UNFOLD_EASE } },
   }),
   collapsed: { height: 0 },
-  // Closing from "auto" makes Motion measure the list at height 0 for a
+  // Closing from "auto" makes Motion measure the content at height 0 for a
   // moment, which snaps a scrolled fly-in back to the top. Starting from the
   // measured height skips that.
-  closing: ({ seconds, list }: LightsListMotion) => ({
-    height: [list.current?.offsetHeight ?? 0, 0],
-    transition: { height: { duration: seconds, ease: LIST_CLOSE_EASE } },
+  closing: ({ seconds, content }: UnfoldMotion) => ({
+    height: [content.current?.offsetHeight ?? 0, 0],
+    transition: { height: { duration: seconds, ease: FOLD_EASE } },
   }),
 } satisfies Variants;
+
+/**
+ * Opens and closes scenes and item lists. The content stays fully visible while
+ * it unfolds: fading it left an empty gap that then opened or dropped shut.
+ */
+function Unfold({
+  open,
+  seconds,
+  children,
+}: {
+  open: boolean;
+  seconds: number;
+  children: ReactNode;
+}) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          key="content"
+          ref={contentRef}
+          variants={UNFOLD_VARIANTS}
+          custom={{ seconds, content: contentRef }}
+          initial="collapsed"
+          animate="open"
+          exit="closing"
+          className="overflow-hidden"
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 interface QuickSpaceCardProps {
   roomZone: HueRoomZone;
@@ -389,108 +416,64 @@ const QuickSpaceCard = ({
   const hasDimmable = members.some((l) => l.brightness != null);
   const pct = brightness ?? 0;
 
+  const status = fullSync
+    ? "Synced"
+    : !isOn
+      ? "Off"
+      : hasDimmable
+        ? `${Math.round(pct)}%`
+        : "On";
+
   const scenesAvailable = scenes.length > 0 && !fullSync;
   const hasLights = members.length > 0;
   const lightsLabel = `${members.length} ${members.length === 1 ? "light" : "lights"}`;
   const ignoreSecondClick = useIgnoreSecondClick();
-  const lightsListRef = useRef<HTMLDivElement>(null);
-  const toggleLightsFromTile = (event: ReactMouseEvent) => {
-    if (isTileControl(event.target)) return;
-    ignoreSecondClick(event);
-    onToggleLights();
-  };
-  const toggleLightsFromKey = (event: ReactKeyboardEvent) => {
-    if (
-      event.target === event.currentTarget &&
-      (event.key === "Enter" || event.key === " ")
-    ) {
-      event.preventDefault();
-      onToggleLights();
-    }
-  };
-
   const card = (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border bg-card/85 shadow-xs",
-        fullSync ? "border-fuchsia-400/35" : "border-border/70",
-        hasLights && !lit && "transition-colors hover:border-foreground/20",
+        "overflow-hidden",
+        TRAY_CARD_CLASS,
+        fullSync && "border-fuchsia-400/35",
       )}
     >
-      <div
-        tabIndex={hasLights ? 0 : undefined}
-        aria-expanded={hasLights ? lightsExpanded : undefined}
-        aria-label={
+      <CardHeader
+        name={roomZone.name}
+        lit={
+          lit && tile.background
+            ? litTile(
+                tile.background,
+                tile.glow ?? tile.background,
+                brightness ?? undefined,
+              )
+            : null
+        }
+        items={
           hasLights
-            ? `${lightsExpanded ? "Hide" : "Show"} ${lightsLabel} in ${roomZone.name}`
+            ? {
+                label: lightsLabel,
+                open: lightsExpanded,
+                onToggle: onToggleLights,
+              }
             : undefined
         }
-        onClick={hasLights ? toggleLightsFromTile : undefined}
-        onKeyDown={hasLights ? toggleLightsFromKey : undefined}
         className={cn(
-          "flex select-none flex-col gap-2.5 px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          hasLights ? "cursor-pointer" : "cursor-default",
-          // A lit tile's color is an inline background, so its hover shades it
-          // with an inset shadow, which sits under the text and controls.
-          hasLights &&
-            (lit
-              ? "hover:shadow-[inset_0_0_0_999px_rgb(0_0_0/0.07)]"
-              : "hover:bg-foreground/6"),
-          TILE_INTERACTION_TRANSITION_CLASS,
           fullSync &&
             "bg-gradient-to-r from-indigo-500/22 via-fuchsia-500/20 to-amber-500/20",
         )}
-        style={
-          lit && tile.background
-            ? ({
-                "--tile-ease": `${UI_EASE_MS.tileBackground}ms`,
-                ...activeTileTheme(
-                  tile.background,
-                  tile.glow ?? tile.background,
-                  brightness ?? undefined,
-                ),
-              } as CSSProperties)
-            : undefined
-        }
       >
         <div className="flex items-center gap-2.5">
-          <span
-            className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-lg",
-              lit || fullSync
-                ? "bg-foreground/10 text-foreground"
-                : "bg-muted text-muted-foreground",
-            )}
-          >
+          <CardIcon lit={lit || fullSync}>
             {fullSync ? (
               <HueSyncIcon spin className="size-4" />
             ) : (
               <Icon className="size-4" />
             )}
-          </span>
-
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium leading-tight text-foreground">
-              {roomZone.name}
-            </p>
-            <p
-              className={cn(
-                "truncate text-[11px] leading-tight",
-                lit || fullSync
-                  ? "text-foreground/80"
-                  : "text-muted-foreground",
-              )}
-            >
-              {fullSync
-                ? "Synced"
-                : isOn
-                  ? hasDimmable
-                    ? `${Math.round(pct)}%`
-                    : "On"
-                  : "Off"}
-              {hasLights && ` · ${lightsLabel}`}
-            </p>
-          </div>
+          </CardIcon>
+          <CardTitle
+            name={roomZone.name}
+            status={`${status}${hasLights ? ` · ${lightsLabel}` : ""}`}
+            lit={lit || fullSync}
+          />
 
           {scenesAvailable && (
             <Tooltip>
@@ -498,13 +481,17 @@ const QuickSpaceCard = ({
                 render={
                   <button
                     type="button"
-                    onClick={onToggleScenes}
+                    onClick={(event) => {
+                      // The panel grows, so a scene slides under the cursor.
+                      ignoreSecondClick(event);
+                      onToggleScenes();
+                    }}
                     aria-expanded={scenesExpanded}
                     aria-label={`${scenesExpanded ? "Hide" : "Show"} scenes for ${roomZone.name}`}
                     className={cn(
                       "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
                       scenesExpanded
-                        ? "bg-foreground/15 text-foreground"
+                        ? "bg-foreground/15 text-foreground hover:bg-foreground/22"
                         : lit
                           ? "text-foreground/75 hover:bg-foreground/10 hover:text-foreground"
                           : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
@@ -525,7 +512,7 @@ const QuickSpaceCard = ({
             disabled={fullSync || roomZone.lightCount === 0}
             onCheckedChange={onTogglePower}
             aria-label={`Toggle ${roomZone.name}`}
-            className={TILE_POWER_SWITCH_CLASS}
+            className={TRAY_SWITCH_CLASS}
           />
         </div>
 
@@ -548,41 +535,30 @@ const QuickSpaceCard = ({
                 TILE_BRIGHTNESS_SLIDER_CLASS,
                 !isOn && "tile-brightness-slider-off",
               )}
-              easeMs={UI_EASE_MS.sliderFill}
+              easeMs={TRAY_POWER_MS}
               animateKey={hueEventRevision}
               isGroup
               onCommit={onBrightness}
             />
           ))}
-      </div>
+      </CardHeader>
 
-      <AnimatePresence initial={false}>
-        {scenesAvailable && scenesExpanded && (
-          <motion.div
-            key="scenes"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={SCENES_TRANSITION}
-            className="overflow-hidden"
-          >
-            <div className="border-t border-border/60 bg-(--widget-tray) px-2 pt-1.5 pb-1">
-              <SceneCardRail>
-                {scenes.map((scene) => (
-                  <SceneRailItem key={scene.id}>
-                    <WidgetSceneCard
-                      scene={scene}
-                      disabled={syncedCount > 0}
-                      onActivate={() => onActivateScene(scene)}
-                      onTogglePlay={() => onToggleScenePlay(scene)}
-                    />
-                  </SceneRailItem>
-                ))}
-              </SceneCardRail>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Unfold open={scenesAvailable && scenesExpanded} seconds={SCENES_SECONDS}>
+        <div className="tray-scenes border-t border-foreground/10 px-2 pt-1.5 pb-1">
+          <SceneCardRail>
+            {scenes.map((scene) => (
+              <SceneRailItem key={scene.id}>
+                <WidgetSceneCard
+                  scene={scene}
+                  disabled={syncedCount > 0}
+                  onActivate={() => onActivateScene(scene)}
+                  onTogglePlay={() => onToggleScenePlay(scene)}
+                />
+              </SceneRailItem>
+            ))}
+          </SceneCardRail>
+        </div>
+      </Unfold>
     </div>
   );
 
@@ -595,40 +571,27 @@ const QuickSpaceCard = ({
           }
         >
           {card}
-          <div className="ml-4 flex flex-col border-l border-border/80 pl-2">
-            <AnimatePresence initial={false}>
-              {hasLights && lightsExpanded && (
-                <motion.div
-                  key="lights"
-                  variants={LIGHTS_LIST_VARIANTS}
-                  ref={lightsListRef}
-                  custom={{
-                    seconds: lightsListSeconds(members.length),
-                    list: lightsListRef,
-                  }}
-                  initial="collapsed"
-                  animate="open"
-                  exit="closing"
-                  className="overflow-hidden"
-                >
-                  <div className="flex flex-col gap-2 pt-2">
-                    {members.map((light) => (
-                      <QuickLightCard
-                        key={light.id}
-                        light={light}
-                        synced={syncedLightIds.has(light.id)}
-                        showBrightness={preference.showBrightness}
-                        hueEventRevision={hueEventRevision}
-                        onTogglePower={(nextOn) => onLightPower(light, nextOn)}
-                        onBrightness={(pct, phase) =>
-                          onLightBrightness(light, pct, phase)
-                        }
-                      />
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+          <div className="ml-4 flex flex-col border-l border-foreground/12 pl-2">
+            <Unfold
+              open={hasLights && lightsExpanded}
+              seconds={itemsListSeconds(members.length)}
+            >
+              <div className="flex flex-col gap-2 pt-2">
+                {members.map((light) => (
+                  <QuickLightCard
+                    key={light.id}
+                    light={light}
+                    synced={syncedLightIds.has(light.id)}
+                    showBrightness={preference.showBrightness}
+                    hueEventRevision={hueEventRevision}
+                    onTogglePower={(nextOn) => onLightPower(light, nextOn)}
+                    onBrightness={(pct, phase) =>
+                      onLightBrightness(light, pct, phase)
+                    }
+                  />
+                ))}
+              </div>
+            </Unfold>
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
@@ -669,7 +632,7 @@ const RevealToggle = ({
       "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
       pressed
         ? "border-foreground/25 bg-foreground/10 text-foreground"
-        : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground",
+        : "border-border/70 bg-transparent text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
     )}
   >
     <Icon className="size-3" />
@@ -691,14 +654,17 @@ const SortableSpaceRow = ({
   const {
     attributes,
     listeners,
+    node,
     setNodeRef,
     transform,
     transition,
     isDragging,
   } = useSortable({ id: roomZone.id, disabled: !hasPro });
+  useSettleOnDrop(node, isDragging);
 
   const style: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    // Translate only, so rows never stretch to each other's height.
+    transform: CSS.Translate.toString(transform),
     transition,
   };
 
@@ -710,10 +676,11 @@ const SortableSpaceRow = ({
       style={style}
       onClick={!hasPro && !isSelectedFree ? onSelectFree : undefined}
       className={cn(
-        "flex flex-col gap-2 rounded-xl border border-border/70 bg-card/85 px-2.5 py-2 transition-opacity",
+        "flex flex-col gap-2 px-2.5 py-2 transition-[opacity,box-shadow]",
+        TRAY_CARD_CLASS,
         !isVisible && "opacity-55",
         !hasPro && !isSelectedFree && "cursor-pointer hover:opacity-85",
-        isDragging && "z-10 shadow-lg ring-1 ring-ring/50",
+        isDragging && "relative z-10 shadow-lg",
       )}
     >
       <div className="flex items-center gap-2">
@@ -723,7 +690,7 @@ const SortableSpaceRow = ({
             {...attributes}
             {...listeners}
             aria-label={`Reorder ${roomZone.name}`}
-            className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
+            className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground active:cursor-grabbing"
           >
             <GripVertical className="size-4" />
           </button>
@@ -879,7 +846,8 @@ export const TrayPanelScreen = () => {
   const [lockedHeight, setLockedHeight] = useState<number | null>(null);
   const selectTab = (next: TrayTab) => {
     if (next === tab) return;
-    const height = asideRef.current?.offsetHeight ?? 0;
+    // Not offsetHeight: it rounds, and the panel would jump a pixel once it's done growing.
+    const height = asideRef.current?.getBoundingClientRect().height ?? 0;
     growFrom.current = height;
     setLockedHeight((prev) => Math.max(prev ?? 0, height));
     setInstantTabs(false);
@@ -897,12 +865,24 @@ export const TrayPanelScreen = () => {
     const from = growFrom.current;
     growFrom.current = null;
     if (!aside || from == null || prefersReducedMotion) return;
-    const to = aside.offsetHeight;
+    const to = aside.getBoundingClientRect().height;
     if (to <= from) return;
-    aside.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-      duration: TAB_GROW_MS,
-      easing: "cubic-bezier(0.1, 0.9, 0.2, 1)",
-    });
+    const grow = aside.animate(
+      [{ height: `${from}px` }, { height: `${to}px` }],
+      {
+        // In step with the content, or the panel shows empty space below it.
+        duration: TAB_CONTENT_TRANSITION.duration * 1000,
+        easing: `cubic-bezier(${TAB_CONTENT_TRANSITION.ease.join(",")})`,
+      },
+    );
+    // The tab only overflows until the panel has grown, which would flash a scrollbar.
+    aside.dataset.growing = "";
+    const settle = () => delete aside.dataset.growing;
+    grow.onfinish = settle;
+    return () => {
+      grow.cancel();
+      settle();
+    };
   }, [tab, prefersReducedMotion]);
 
   const roomZones = useHueResourcesStore((s) => s.roomZones);
@@ -1242,10 +1222,10 @@ export const TrayPanelScreen = () => {
               ? { height: editingHeight ?? undefined }
               : { minHeight: lockedHeight ?? undefined }
           }
-          className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 text-foreground shadow-2xl backdrop-blur-xl"
+          className="flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-(--tray-panel)/95 text-foreground shadow-2xl backdrop-blur-xl"
         >
           <header
-            className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3.5 py-3"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/10 px-3.5 py-3"
             onDoubleClick={
               !isEditing
                 ? (event) => {
@@ -1398,7 +1378,7 @@ export const TrayPanelScreen = () => {
                   {roomZones.length > 0 && (
                     <span
                       aria-hidden="true"
-                      className="mx-1 h-4 w-px bg-border/80"
+                      className="mx-1 h-4 w-px bg-foreground/12"
                     />
                   )}
                   <Tooltip disabled={isEditing}>
@@ -1433,7 +1413,7 @@ export const TrayPanelScreen = () => {
           </header>
 
           {!isEditing && displayEnabled && (
-            <div className="shrink-0 border-b border-border/70 px-3 py-2">
+            <div className="shrink-0 border-b border-foreground/10 px-3 py-2">
               <div
                 key={openCount} // A new bar, so the last tab's color doesn't fade out on open.
                 role="tablist"
@@ -1467,10 +1447,10 @@ export const TrayPanelScreen = () => {
                       aria-selected={active}
                       onClick={() => selectTab(id)}
                       className={cn(
-                        // Colors change over the pill's slide, not ahead of it.
-                        "relative inline-flex h-7 items-center justify-center rounded-md text-xs font-medium transition-colors duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "relative inline-flex h-7 items-center justify-center rounded-md text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         active
-                          ? "text-foreground"
+                          ? // Lights up as the pill arrives, not ahead of it.
+                            "text-foreground duration-300 ease-out"
                           : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
                       )}
                     >
@@ -1488,7 +1468,8 @@ export const TrayPanelScreen = () => {
           <ScrollArea
             fade
             className="flex min-h-0 flex-col"
-            viewportClassName="!h-auto w-full min-h-0 flex-1"
+            viewportClassName="!h-auto w-full min-h-0 flex-1 in-data-growing:[mask-image:none]"
+            scrollbarClassName="in-data-growing:invisible"
           >
             <div className="relative grid grid-cols-1 overflow-x-clip">
               {displayEnabled && (
@@ -1531,7 +1512,12 @@ export const TrayPanelScreen = () => {
                 ) : isEditing ? (
                   <>
                     {!hasPro && (
-                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-muted/45 px-3 py-2">
+                      <div
+                        className={cn(
+                          "flex items-center justify-between gap-2.5 px-3 py-2",
+                          TRAY_CARD_CLASS,
+                        )}
+                      >
                         <p className="text-[11px] leading-snug text-muted-foreground">
                           Free shows 1 space. Mote Pro unlocks all spaces,
                           reordering, and display options.
@@ -1558,7 +1544,7 @@ export const TrayPanelScreen = () => {
                           onClick={() =>
                             updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)
                           }
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                         >
                           <RotateCcw className="size-3" />
                           <span>Reset</span>
@@ -1567,7 +1553,8 @@ export const TrayPanelScreen = () => {
                     </div>
                     <DndContext
                       sensors={sensors}
-                      collisionDetection={closestCenter}
+                      collisionDetection={leadingEdgeCollision}
+                      modifiers={[keepInList]}
                       onDragEnd={handleDragEnd}
                     >
                       <SortableContext
@@ -1637,7 +1624,12 @@ export const TrayPanelScreen = () => {
                     )}
 
                     {!hasPro && orderedSpaces.length > 1 && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2">
+                      <div
+                        className={cn(
+                          "flex items-center justify-between gap-2 px-3 py-2",
+                          TRAY_CARD_CLASS,
+                        )}
+                      >
                         <span className="truncate text-[11px] text-muted-foreground">
                           1 of {orderedSpaces.length} spaces · Mote Pro shows
                           all

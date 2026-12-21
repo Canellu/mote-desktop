@@ -43,13 +43,16 @@ export function useIgnoreSecondClick() {
         stop.current = () => press.abort();
         const options = { capture: true, signal: press.signal };
         window.addEventListener("mousedown", swallow, options);
+        window.addEventListener("dblclick", swallow, options);
         // A press that ends outside the window never becomes a click.
         window.addEventListener("pointerdown", () => press.abort(), options);
         window.addEventListener(
           "click",
           (event) => {
-            press.abort();
             swallow(event);
+            // Keep the capture listener for the synchronous `dblclick` that
+            // immediately follows the second `click`.
+            window.setTimeout(() => press.abort(), 0);
           },
           options,
         );

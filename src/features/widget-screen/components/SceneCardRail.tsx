@@ -129,7 +129,7 @@ export const WidgetSceneCard = ({
               dynamicActive ? `Stop ${scene.name}` : `Play ${scene.name}`
             }
             className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-full shadow-sm ring-1 ring-foreground/15 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex size-7 shrink-0 items-center justify-center rounded-full shadow-sm ring-1 ring-foreground/15 transition-shadow outline-none enabled:hover:ring-3 enabled:hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring",
               bubble ? "text-white" : "bg-foreground/15 text-foreground",
             )}
             style={bubble ? { background: bubble } : undefined}
