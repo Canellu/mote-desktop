@@ -201,6 +201,9 @@ const TRAY_TABS: ReadonlyArray<{
   { id: "display", label: "Screen", Icon: Monitor },
 ];
 
+/** After the slide-out and the native hide (HIDE_ANIMATION_MS in tray_panel.rs). */
+const RESET_AFTER_CLOSE_MS = 200;
+
 const TAB_GROW_MS = 220;
 
 const TAB_CONTENT_TRANSITION = {
@@ -225,7 +228,7 @@ function TrayTabPane({
   children,
 }: {
   offset: number;
-  /** Move without sliding, for the reset to Lights as the panel opens. */
+  /** Move without sliding, for the reset to Lights while the panel is hidden. */
   instant: boolean;
   children: ReactNode;
 }) {
@@ -866,6 +869,7 @@ export const TrayPanelScreen = () => {
   const [chosenTab, setChosenTab] = useState<TrayTab>("lights");
   const [instantTabs, setInstantTabs] = useState(false);
   const tab = displayEnabled ? chosenTab : "lights";
+  const tabPosition = TRAY_TABS.findIndex(({ id }) => id === tab);
   // Customizing edits the Lights list, whichever tab was showing.
   const shownTab = isEditing ? "lights" : tab;
   // The panel sits on the taskbar, so a height change moves its header.
@@ -944,6 +948,17 @@ export const TrayPanelScreen = () => {
 
   useEffect(() => {
     let active = true;
+    let resetTimer: number | null = null;
+    const resetForNextOpen = () => {
+      resetTimer = null;
+      setInstantTabs(true);
+      setChosenTab("lights");
+      setIsEditing(false);
+      setScenesOverrides(new Map());
+      setLightsOverrides(new Map());
+      setOpenCount((count) => count + 1);
+      setLockedHeight(null);
+    };
     const unlistenPromise = listen<TrayPanelVisibilityPayload>(
       TRAY_PANEL_VISIBILITY_EVENT,
       (event) => {
@@ -951,15 +966,17 @@ export const TrayPanelScreen = () => {
         const { open, anchor: nextAnchor } = event.payload;
         setAnchor(nextAnchor);
         setIsVisible(open);
-        // Reset only on open: the panel is still on screen while it slides out.
-        if (open) {
-          setInstantTabs(true);
-          setChosenTab("lights");
-          setIsEditing(false);
-          setScenesOverrides(new Map());
-          setLightsOverrides(new Map());
-          setOpenCount((count) => count + 1);
-          setLockedHeight(null);
+        const resetPending = resetTimer !== null;
+        if (resetTimer !== null) window.clearTimeout(resetTimer);
+        // Reset while hidden: sooner shows during the slide-out, and later
+        // delays the slide-in.
+        if (!open) {
+          resetTimer = window.setTimeout(
+            resetForNextOpen,
+            RESET_AFTER_CLOSE_MS,
+          );
+        } else {
+          if (resetPending) resetForNextOpen();
           void loadAll();
           void reloadDisplay();
         }
@@ -967,6 +984,7 @@ export const TrayPanelScreen = () => {
     );
     return () => {
       active = false;
+      if (resetTimer !== null) window.clearTimeout(resetTimer);
       void unlistenPromise.then((unlisten) => unlisten());
     };
   }, [loadAll, reloadDisplay]);
@@ -1178,7 +1196,9 @@ export const TrayPanelScreen = () => {
       .catch(() => setTrayIconStyle(previous));
   };
 
-  const slideOffset = anchor.horizontal === "left" ? "-100%" : "100%";
+  // A whole transform runs on the compositor, so loading and rendering on open
+  // can't stall the slide. Motion's `x` shorthand runs on the main thread.
+  const slidOut = `translateX(${anchor.horizontal === "left" ? "-100%" : "100%"})`;
 
   return (
     <TooltipProvider delay={300}>
@@ -1200,14 +1220,14 @@ export const TrayPanelScreen = () => {
           initial={
             prefersReducedMotion
               ? { opacity: 0 }
-              : { x: slideOffset, opacity: 0.6 }
+              : { transform: slidOut, opacity: 0.6 }
           }
           animate={
             isVisible
-              ? { x: 0, opacity: 1 }
+              ? { transform: "translateX(0%)", opacity: 1 }
               : prefersReducedMotion
                 ? { opacity: 0 }
-                : { x: slideOffset, opacity: 0 }
+                : { transform: slidOut, opacity: 0 }
           }
           transition={
             prefersReducedMotion
@@ -1418,8 +1438,25 @@ export const TrayPanelScreen = () => {
                 key={openCount} // A new bar, so the last tab's color doesn't fade out on open.
                 role="tablist"
                 aria-label="Panel sections"
-                className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-foreground/6 p-0.5"
+                className="relative grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-foreground/6 p-0.5"
               >
+                {/* Placed by tab number, not Motion's layoutId, which mismeasures inside the sliding panel. */}
+                <motion.span
+                  aria-hidden="true"
+                  initial={false}
+                  animate={{
+                    transform: `translateX(${tabPosition * 100}%) translateX(${tabPosition * 0.25}rem)`,
+                  }}
+                  transition={
+                    prefersReducedMotion || instantTabs
+                      ? { duration: 0 }
+                      : TAB_PILL_TRANSITION
+                  }
+                  style={{
+                    width: `calc(${100 / TRAY_TABS.length}% - 0.25rem)`,
+                  }}
+                  className="absolute inset-y-0.5 left-0.5 rounded-md bg-background shadow-sm ring-1 ring-foreground/10 dark:bg-foreground/15"
+                />
                 {TRAY_TABS.map(({ id, label, Icon }) => {
                   const active = tab === id;
                   return (
@@ -1437,17 +1474,6 @@ export const TrayPanelScreen = () => {
                           : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
                       )}
                     >
-                      {active && (
-                        <motion.span
-                          layoutId="tray-tab-pill"
-                          transition={
-                            prefersReducedMotion || instantTabs
-                              ? { duration: 0 }
-                              : TAB_PILL_TRANSITION
-                          }
-                          className="absolute inset-0 rounded-md bg-background shadow-sm ring-1 ring-foreground/10 dark:bg-foreground/15"
-                        />
-                      )}
                       <span className="relative inline-flex items-center gap-1.5">
                         <Icon className="size-3.5" />
                         {label}
