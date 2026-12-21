@@ -1,6 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState, type CSSProperties } from "react";
-import { Keyboard, Monitor, RotateCcw, Sparkles } from "lucide-react";
+import {
+  Flame,
+  Keyboard,
+  type LucideIcon,
+  Monitor,
+  RotateCcw,
+  Snowflake,
+  Sparkles,
+  Sun,
+  SunDim,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { displayAdjustments, shortcutLabel } from "@/features/shortcuts/model";
@@ -8,6 +18,7 @@ import {
   readSavedShortcuts,
   SHORTCUTS_STORAGE_KEY,
 } from "@/features/shortcuts/store";
+import { TRAY_CARD_CLASS } from "@/features/tray-panel/trayStyles";
 import { useOpenOnDoubleClick } from "@/features/tray-panel/useOpenOnDoubleClick";
 import { cn } from "@/lib/utils";
 import { temperatureWheelColor } from "@/features/space-screen/utils/wheel-color";
@@ -47,17 +58,58 @@ const WARMTH_SLIDER_CLASS =
 
 type ShortcutId = keyof typeof displayAdjustments;
 
-const SHORTCUT_ROWS: ReadonlyArray<{
+const SHORTCUT_BUTTONS: ReadonlyArray<{
   id: ShortcutId;
   label: string;
-  adjustment: DisplayAdjustment | null;
+  adjustment: DisplayAdjustment;
+  Icon: LucideIcon;
+  iconClass: string;
 }> = [
-  { id: "warmer", label: "Warmer", adjustment: "warmer" },
-  { id: "cooler", label: "Cooler", adjustment: "cooler" },
-  { id: "brighter", label: "Brighter", adjustment: "brighter" },
-  { id: "dimmer", label: "Dimmer", adjustment: "dimmer" },
-  { id: "reset", label: "Back to schedule", adjustment: null },
+  {
+    id: "warmer",
+    label: "Warmer",
+    adjustment: "warmer",
+    Icon: Flame,
+    iconClass: "text-orange-600 dark:text-orange-400",
+  },
+  {
+    id: "cooler",
+    label: "Cooler",
+    adjustment: "cooler",
+    Icon: Snowflake,
+    iconClass: "text-sky-600 dark:text-sky-400",
+  },
+  {
+    id: "brighter",
+    label: "Brighter",
+    adjustment: "brighter",
+    Icon: Sun,
+    iconClass: "text-foreground",
+  },
+  {
+    id: "dimmer",
+    label: "Dimmer",
+    adjustment: "dimmer",
+    Icon: SunDim,
+    iconClass: "text-muted-foreground",
+  },
 ];
+
+const SHORT_KEY_NAMES: Readonly<Record<string, string>> = {
+  PAGEDOWN: "PgDn",
+  PAGEUP: "PgUp",
+  HOME: "Home",
+  END: "End",
+  INSERT: "Ins",
+  DELETE: "Del",
+};
+
+function compactShortcutLabel(accelerator: string) {
+  return shortcutLabel(accelerator)
+    .split(" + ")
+    .map((key) => SHORT_KEY_NAMES[key] ?? key)
+    .join(" + ");
+}
 
 function singleValue(value: number | readonly number[]) {
   return typeof value === "number" ? value : value[0];
@@ -101,7 +153,7 @@ function readBindings(): Partial<Record<ShortcutId, string>> {
   for (const shortcut of readSavedShortcuts()) {
     if (shortcut.targetKind !== "display" || !shortcut.enabled) continue;
     if (isShortcutId(shortcut.targetId)) {
-      map[shortcut.targetId] = shortcutLabel(shortcut.accelerator);
+      map[shortcut.targetId] = compactShortcutLabel(shortcut.accelerator);
     }
   }
   return map;
@@ -144,7 +196,10 @@ export function TrayDisplayComfort({
       <section
         aria-label="Screen comfort"
         {...openOnDoubleClick}
-        className="flex select-none flex-col gap-3 rounded-xl border border-border/70 bg-card/85 px-3 py-3 shadow-xs"
+        className={cn(
+          "flex select-none flex-col gap-3 px-3 py-3",
+          TRAY_CARD_CLASS,
+        )}
       >
         <div className="flex items-center gap-2">
           <span
@@ -309,7 +364,12 @@ export function TrayDisplayComfort({
       </section>
 
       {!status.scheduled && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 px-3 py-2",
+            TRAY_CARD_CLASS,
+          )}
+        >
           <span className="text-[11px] text-muted-foreground">
             Mote Pro changes it by time of day
           </span>
@@ -332,7 +392,10 @@ export function TrayDisplayComfort({
         <section
           aria-label="Screen shortcuts"
           {...openOnDoubleClick}
-          className="flex select-none flex-col gap-1.5 rounded-xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-xs"
+          className={cn(
+            "flex select-none flex-col gap-1.5 px-3 py-2.5",
+            TRAY_CARD_CLASS,
+          )}
         >
           <div className="flex items-center justify-between gap-2 pb-0.5">
             <div className="flex items-center gap-1.5">
@@ -356,41 +419,32 @@ export function TrayDisplayComfort({
             </button>
           </div>
 
-          <div className="flex flex-col gap-0.5">
-            {SHORTCUT_ROWS.map(({ id, label, adjustment }) => {
-              const keycap = shortcutBindings[id];
-              const disabled =
-                busy ||
-                blocking ||
-                (adjustment === null && !isOverridden && !status.paused);
-              return (
+          <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+            {SHORTCUT_BUTTONS.map(
+              ({ id, label, adjustment, Icon, iconClass }) => (
                 <button
                   key={id}
                   type="button"
-                  disabled={disabled}
+                  disabled={busy || blocking}
                   onClick={() => {
                     clearPending();
-                    if (adjustment) {
-                      void control({ kind: "adjust", adjustment });
-                    } else {
-                      void control({ kind: "resume" });
-                    }
+                    void control({ kind: "adjust", adjustment });
                   }}
-                  className="flex h-7 items-center justify-between gap-2 rounded-lg px-2 text-xs transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+                  className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-foreground/5 px-1 py-2 text-xs transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
                 >
-                  <span className="text-foreground">{label}</span>
-                  {keycap ? (
-                    <kbd className="rounded border border-border/80 bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] leading-none text-foreground/85">
-                      {keycap}
-                    </kbd>
-                  ) : (
-                    <span className="text-[10px] text-muted-foreground/70">
-                      Not set
-                    </span>
-                  )}
+                  <Icon
+                    className={cn("size-4.5", iconClass)}
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium leading-none text-foreground">
+                    {label}
+                  </span>
+                  <kbd className="text-center font-mono text-[10px] leading-tight text-muted-foreground">
+                    {shortcutBindings[id] ?? "Not set"}
+                  </kbd>
                 </button>
-              );
-            })}
+              ),
+            )}
           </div>
         </section>
       )}
