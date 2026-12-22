@@ -71,7 +71,8 @@ const INCLUDED = [
   {
     icon: SunMoon,
     title: "Automatic screen comfort",
-    detail: "Your screen warms and dims at set times or with the sun.",
+    detail:
+      "Your screen warms and dims at set times or with the sun, and from the taskbar.",
   },
   {
     icon: LayoutGrid,

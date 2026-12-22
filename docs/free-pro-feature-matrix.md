@@ -104,6 +104,7 @@ Pro brings everything back as it was.
   never does.
 - Global shortcuts refuse at execution, as before.
 - Screen comfort stops following its schedule and holds the level set by hand.
+  The taskbar fly-in drops its Screen tab; the level is set in the main window.
   The schedule, shortcuts, and automation levels stay saved. Until the Store
   has answered, it keeps doing what it did last, so the screen does not change
   at every start.
@@ -143,7 +144,7 @@ and APIs must map into the provider-neutral capabilities defined here.
 | Desktop widgets                 | One widget with one single-target control, standard size and corners, system theme, and normal window behavior          | Any number of widgets; multiple controls or multi-target toggle groups; customize theme, size, corners, tile background, placement, pinning, and always-on-top | `advanced_widgets`        |
 | Global keyboard shortcuts       | Explain the capability and show the upgrade entry point; shortcuts can be prepared but do not fire                      | System-wide hotkeys for lights, rooms, zones, and scenes, active whenever Mote runs, including from the tray                                                   | `global_shortcuts`        |
 | Automations                     | Explain the capability and show the upgrade entry point; automations can be set up but do not start; the priority order | On-air light; lights when the PC locks or sleeps; focus sessions; presence from phones on the home Wi-Fi; calendar rules                                       | `local_automation`        |
-| Screen comfort                  | On, off, and pause; one screen warmth and brightness level set by hand                                                  | Fixed-hours or sunrise/sunset schedule, transitions, daily chart and preview, display shortcuts, and levels for automations                                    | `display_comfort`         |
+| Screen comfort                  | On, off, and pause; one screen warmth and brightness level set by hand                                                  | Fixed-hours or sunrise/sunset schedule, transitions, daily chart and preview, display shortcuts, levels for automations, and the taskbar fly-in's Screen tab   | `display_comfort`         |
 | Appearance and desktop behavior | Light/dark/system theme, close behavior, tray behavior, start-on-login, window state, and navigation                    | No current essential application setting is reserved for Pro                                                                                                   | —                         |
 | About and support               | Version, legal/support links, privacy summary, release notes, diagnostics, purchase status, and restore-purchase action | No support or privacy control is reserved for Pro                                                                                                              | —                         |
 

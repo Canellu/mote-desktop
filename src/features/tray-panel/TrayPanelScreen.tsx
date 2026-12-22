@@ -832,10 +832,11 @@ export const TrayPanelScreen = () => {
 
   const display = useDisplayComfort();
   const reloadDisplay = display.reload;
-  const displayEnabled = Boolean(display.status?.enabled);
+  // Free sets screen comfort in the main window; the fly-in tab is Pro.
+  const hasScreenTab = hasPro && Boolean(display.status?.enabled);
   const [chosenTab, setChosenTab] = useState<TrayTab>("lights");
   const [instantTabs, setInstantTabs] = useState(false);
-  const tab = displayEnabled ? chosenTab : "lights";
+  const tab = hasScreenTab ? chosenTab : "lights";
   const tabPosition = TRAY_TABS.findIndex(({ id }) => id === tab);
   // Customizing edits the Lights list, whichever tab was showing.
   const shownTab = isEditing ? "lights" : tab;
@@ -1412,7 +1413,7 @@ export const TrayPanelScreen = () => {
             </div>
           </header>
 
-          {!isEditing && displayEnabled && (
+          {!isEditing && hasScreenTab && (
             <div className="shrink-0 border-b border-foreground/10 px-3 py-2">
               <div
                 key={openCount} // A new bar, so the last tab's color doesn't fade out on open.
@@ -1472,7 +1473,7 @@ export const TrayPanelScreen = () => {
             scrollbarClassName="in-data-growing:invisible"
           >
             <div className="relative grid grid-cols-1 overflow-x-clip">
-              {displayEnabled && (
+              {hasScreenTab && (
                 <TrayTabPane
                   instant={instantTabs}
                   offset={shownTab === "display" ? 0 : 1}
