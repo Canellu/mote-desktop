@@ -63,35 +63,30 @@ const SHORTCUT_BUTTONS: ReadonlyArray<{
   label: string;
   adjustment: DisplayAdjustment;
   Icon: LucideIcon;
-  iconClass: string;
 }> = [
   {
     id: "warmer",
     label: "Warmer",
     adjustment: "warmer",
     Icon: Flame,
-    iconClass: "text-orange-600 dark:text-orange-400",
   },
   {
     id: "cooler",
     label: "Cooler",
     adjustment: "cooler",
     Icon: Snowflake,
-    iconClass: "text-sky-600 dark:text-sky-400",
   },
   {
     id: "brighter",
     label: "Brighter",
     adjustment: "brighter",
     Icon: Sun,
-    iconClass: "text-foreground",
   },
   {
     id: "dimmer",
     label: "Dimmer",
     adjustment: "dimmer",
     Icon: SunDim,
-    iconClass: "text-muted-foreground",
   },
 ];
 
@@ -424,7 +419,7 @@ export function TrayDisplayComfort({
       </div>
 
       <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-        {SHORTCUT_BUTTONS.map(({ id, label, adjustment, Icon, iconClass }) => (
+        {SHORTCUT_BUTTONS.map(({ id, label, adjustment, Icon }) => (
           <button
             key={id}
             type="button"
@@ -435,7 +430,10 @@ export function TrayDisplayComfort({
             }}
             className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-foreground/5 px-1 py-2 text-xs transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
           >
-            <Icon className={cn("size-4.5", iconClass)} aria-hidden="true" />
+            <Icon
+              className="size-4.5 text-muted-foreground"
+              aria-hidden="true"
+            />
             <span className="font-medium leading-none text-foreground">
               {label}
             </span>
