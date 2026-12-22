@@ -161,9 +161,11 @@ function readBindings(): Partial<Record<ShortcutId, string>> {
 
 export function TrayDisplayComfort({
   display,
+  sections,
   active = true,
 }: {
   display: DisplayComfortState;
+  sections: ("comfort" | "shortcuts")[];
   active?: boolean;
 }) {
   const { settings, status, busy, error, control, openNightLight } = display;
@@ -191,8 +193,8 @@ export function TrayDisplayComfort({
     !status.paused &&
     (status.control === "manual" || status.control === "offset");
 
-  return (
-    <div className="flex flex-col gap-2.5">
+  const comfort = (
+    <div key="comfort" className="flex flex-col gap-2.5">
       <section
         aria-label="Screen comfort"
         {...openOnDoubleClick}
@@ -387,67 +389,63 @@ export function TrayDisplayComfort({
           </button>
         </div>
       )}
-
-      {status.scheduled && (
-        <section
-          aria-label="Screen shortcuts"
-          {...openOnDoubleClick}
-          className={cn(
-            "flex select-none flex-col gap-1.5 px-3 py-2.5",
-            TRAY_CARD_CLASS,
-          )}
-        >
-          <div className="flex items-center justify-between gap-2 pb-0.5">
-            <div className="flex items-center gap-1.5">
-              <Keyboard
-                className="size-3.5 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <h3 className="text-xs font-medium text-foreground">Shortcuts</h3>
-              {settings && (
-                <span className="text-[10px] text-muted-foreground tabular-nums">
-                  ±{settings.warmthStep} K · ±{settings.brightnessStep}%
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={openDisplaySettings}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-            >
-              Edit
-            </button>
-          </div>
-
-          <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-            {SHORTCUT_BUTTONS.map(
-              ({ id, label, adjustment, Icon, iconClass }) => (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={busy || blocking}
-                  onClick={() => {
-                    clearPending();
-                    void control({ kind: "adjust", adjustment });
-                  }}
-                  className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-foreground/5 px-1 py-2 text-xs transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
-                >
-                  <Icon
-                    className={cn("size-4.5", iconClass)}
-                    aria-hidden="true"
-                  />
-                  <span className="font-medium leading-none text-foreground">
-                    {label}
-                  </span>
-                  <kbd className="text-center font-mono text-[10px] leading-tight text-muted-foreground">
-                    {shortcutBindings[id] ?? "Not set"}
-                  </kbd>
-                </button>
-              ),
-            )}
-          </div>
-        </section>
-      )}
     </div>
   );
+  const shortcuts = (
+    <section
+      key="shortcuts"
+      aria-label="Screen shortcuts"
+      {...openOnDoubleClick}
+      className={cn(
+        "flex select-none flex-col gap-1.5 px-3 py-2.5",
+        TRAY_CARD_CLASS,
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 pb-0.5">
+        <div className="flex items-center gap-1.5">
+          <Keyboard
+            className="size-3.5 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <h3 className="text-xs font-medium text-foreground">Shortcuts</h3>
+          {settings && (
+            <span className="text-[10px] text-muted-foreground tabular-nums">
+              ±{settings.warmthStep} K · ±{settings.brightnessStep}%
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={openDisplaySettings}
+          className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+        >
+          Edit
+        </button>
+      </div>
+
+      <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+        {SHORTCUT_BUTTONS.map(({ id, label, adjustment, Icon, iconClass }) => (
+          <button
+            key={id}
+            type="button"
+            disabled={busy || blocking}
+            onClick={() => {
+              clearPending();
+              void control({ kind: "adjust", adjustment });
+            }}
+            className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-foreground/5 px-1 py-2 text-xs transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+          >
+            <Icon className={cn("size-4.5", iconClass)} aria-hidden="true" />
+            <span className="font-medium leading-none text-foreground">
+              {label}
+            </span>
+            <kbd className="text-center font-mono text-[10px] leading-tight text-muted-foreground">
+              {shortcutBindings[id] ?? "Not set"}
+            </kbd>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+  return sections.map((id) => (id === "comfort" ? comfort : shortcuts));
 }

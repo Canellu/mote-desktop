@@ -334,3 +334,13 @@ a new version:
      submission ready for the user to review and click Submit themselves.
 6. **Personal copy:** After preparing the release, ask the user whether to run
    `bun run install:personal` to update their local Pro copy.
+
+## Verify
+
+Run `bun dev --host 127.0.0.1 --port 5293` on a free port and wait for Vite's
+Local URL. Use headless Playwright at `/?window=tray-panel` (396 × 560, light
+and dark). Before navigation, stub Tauri events and commands, including
+`tray-panel-ready` with `open: true`, Hue resources, `get-entitlements` and
+`get-display-comfort` with valid settings and enabled status. Check Screen
+with scheduling on and off. Drag, hide all, reload, then reset each tab and
+check the other tab. Stop only the server you started with Ctrl+C.

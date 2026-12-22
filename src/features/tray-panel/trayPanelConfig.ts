@@ -1,6 +1,10 @@
-import type { HueRoomZone } from "@/types/hue";
+export type TrayTab = "lights" | "display";
 
 const STORAGE_KEY = "mote-tray-panel-config";
+
+function storageKey(tab: TrayTab) {
+  return tab === "lights" ? STORAGE_KEY : STORAGE_KEY + "-" + tab;
+}
 
 export interface TraySpacePreference {
   visible: boolean;
@@ -12,9 +16,9 @@ export interface TraySpacePreference {
 }
 
 export interface TrayPanelConfig {
-  /** Custom ordering of room/zone UUIDs. Unlisted spaces append in default order. */
+  /** Saved item IDs. Unlisted items append in default order. */
   order: string[];
-  /** Per-space display overrides keyed by room/zone UUID. */
+  /** Display overrides keyed by item ID. */
   spaces: Record<string, Partial<TraySpacePreference>>;
   /** Single active room/zone UUID shown on Free without clobbering Pro config. */
   freeSpaceId?: string;
@@ -32,18 +36,25 @@ export const EMPTY_TRAY_PANEL_CONFIG: TrayPanelConfig = {
   spaces: {},
 };
 
-export const loadTrayPanelConfig = (): TrayPanelConfig => {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export const loadTrayPanelConfig = (
+  tab: TrayTab = "lights",
+): TrayPanelConfig => {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey(tab));
     if (!raw) return EMPTY_TRAY_PANEL_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<TrayPanelConfig>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return EMPTY_TRAY_PANEL_CONFIG;
     const order = Array.isArray(parsed.order)
       ? parsed.order.filter((id): id is string => typeof id === "string")
       : [];
     const spaces: Record<string, Partial<TraySpacePreference>> = {};
-    if (parsed.spaces && typeof parsed.spaces === "object") {
+    if (isRecord(parsed.spaces)) {
       for (const [id, entry] of Object.entries(parsed.spaces)) {
-        if (!entry || typeof entry !== "object") continue;
+        if (!isRecord(entry)) continue;
         const clean: Partial<TraySpacePreference> = {};
         if (typeof entry.visible === "boolean") clean.visible = entry.visible;
         if (typeof entry.showBrightness === "boolean") {
@@ -51,7 +62,7 @@ export const loadTrayPanelConfig = (): TrayPanelConfig => {
         }
         if (typeof entry.scenesOpen === "boolean") {
           clean.scenesOpen = entry.scenesOpen;
-        } else if ("scenesMode" in entry && entry.scenesMode === "always") {
+        } else if (entry.scenesMode === "always") {
           // 0.13.1 stored "expandable", "always" or "hidden" here.
           clean.scenesOpen = true;
         }
@@ -71,9 +82,12 @@ export const loadTrayPanelConfig = (): TrayPanelConfig => {
   }
 };
 
-export const saveTrayPanelConfig = (config: TrayPanelConfig): void => {
+export const saveTrayPanelConfig = (
+  config: TrayPanelConfig,
+  tab: TrayTab = "lights",
+): void => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    window.localStorage.setItem(storageKey(tab), JSON.stringify(config));
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
@@ -87,36 +101,18 @@ export const getSpacePreference = (
   ...config.spaces[spaceId],
 });
 
-/** Returns all rooms/zones ordered by the user's saved order, with newly
- * discovered rooms followed by zones appended at the end. */
-export const resolveOrderedSpaces = (
-  roomZones: HueRoomZone[],
+export const resolveOrderedSpaces = <T extends { id: string }>(
+  items: readonly T[],
   config: TrayPanelConfig,
-): HueRoomZone[] => {
-  const byId = new Map(roomZones.map((rz) => [rz.id, rz]));
-  const result: HueRoomZone[] = [];
-  const seen = new Set<string>();
-
+): T[] => {
+  const remaining = new Map<string, T>(items.map((item) => [item.id, item]));
+  const result: T[] = [];
   for (const id of config.order) {
-    const match = byId.get(id);
-    if (match && !seen.has(id)) {
+    const match = remaining.get(id);
+    if (match) {
       result.push(match);
-      seen.add(id);
+      remaining.delete(id);
     }
   }
-
-  for (const rz of roomZones) {
-    if (rz.resourceType === "room" && !seen.has(rz.id)) {
-      result.push(rz);
-      seen.add(rz.id);
-    }
-  }
-  for (const rz of roomZones) {
-    if (rz.resourceType === "zone" && !seen.has(rz.id)) {
-      result.push(rz);
-      seen.add(rz.id);
-    }
-  }
-
-  return result;
+  return result.concat([...remaining.values()]);
 };
