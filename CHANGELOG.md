@@ -7,6 +7,9 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ### Highlights
 
+- Hide or reorder sections on the Screen tab of the taskbar fly-in. Each tab remembers its own layout.
+- The four shortcut icons on the Screen tab now share a muted gray.
+
 - **Taskbar icon styles and faster fly-in navigation.** In the taskbar fly-in's
   Customize mode, click the header icon to switch Mote's taskbar icon between
   the Mote logo, a monochrome system light bulb that follows your Windows

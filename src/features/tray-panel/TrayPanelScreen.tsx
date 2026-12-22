@@ -67,6 +67,8 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  Sun,
+  Keyboard,
   Lightbulb,
   Loader2,
   type LucideIcon,
@@ -106,6 +108,7 @@ import {
   loadTrayPanelConfig,
   resolveOrderedSpaces,
   saveTrayPanelConfig,
+  type TrayTab,
   type TrayPanelConfig,
   type TraySpacePreference,
 } from "./trayPanelConfig";
@@ -192,7 +195,16 @@ interface TrayPanelVisibilityPayload {
   anchor: PanelAnchor;
 }
 
-type TrayTab = "lights" | "display";
+const SCREEN_SECTIONS = [
+  { id: "comfort", name: "Screen comfort", icon: Sun, resourceType: "Section" },
+  {
+    id: "shortcuts",
+    name: "Shortcuts",
+    icon: Keyboard,
+    resourceType: "Section",
+  },
+] as const;
+type ScreenSection = (typeof SCREEN_SECTIONS)[number];
 
 const TRAY_TABS: ReadonlyArray<{
   id: TrayTab;
@@ -603,10 +615,11 @@ const QuickSpaceCard = ({
 };
 
 interface SortableSpaceRowProps {
-  roomZone: HueRoomZone;
+  entry: HueRoomZone | ScreenSection;
   hasScenes: boolean;
   hasLights: boolean;
-  hasPro: boolean;
+  canCustomize: boolean;
+  canReorder: boolean;
   isSelectedFree: boolean;
   preference: TraySpacePreference;
   onUpdate: (patch: Partial<TraySpacePreference>) => void;
@@ -641,16 +654,17 @@ const RevealToggle = ({
 );
 
 const SortableSpaceRow = ({
-  roomZone,
+  entry,
   hasScenes,
   hasLights,
-  hasPro,
+  canCustomize,
+  canReorder,
   isSelectedFree,
   preference,
   onUpdate,
   onSelectFree,
 }: SortableSpaceRowProps) => {
-  const Icon = getRoomZoneIcon(roomZone.class);
+  const Icon = "icon" in entry ? entry.icon : getRoomZoneIcon(entry.class);
   const {
     attributes,
     listeners,
@@ -659,7 +673,7 @@ const SortableSpaceRow = ({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: roomZone.id, disabled: !hasPro });
+  } = useSortable({ id: entry.id, disabled: !canReorder });
   useSettleOnDrop(node, isDragging);
 
   const style: CSSProperties = {
@@ -668,28 +682,28 @@ const SortableSpaceRow = ({
     transition,
   };
 
-  const isVisible = hasPro ? preference.visible : isSelectedFree;
+  const isVisible = canCustomize ? preference.visible : isSelectedFree;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      onClick={!hasPro && !isSelectedFree ? onSelectFree : undefined}
+      onClick={!canCustomize && !isSelectedFree ? onSelectFree : undefined}
       className={cn(
         "flex flex-col gap-2 px-2.5 py-2 transition-[opacity,box-shadow]",
         TRAY_CARD_CLASS,
         !isVisible && "opacity-55",
-        !hasPro && !isSelectedFree && "cursor-pointer hover:opacity-85",
+        !canCustomize && !isSelectedFree && "cursor-pointer hover:opacity-85",
         isDragging && "relative z-10 shadow-lg",
       )}
     >
       <div className="flex items-center gap-2">
-        {hasPro && (
+        {canReorder && (
           <button
             type="button"
             {...attributes}
             {...listeners}
-            aria-label={`Reorder ${roomZone.name}`}
+            aria-label={`Reorder ${entry.name}`}
             className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground active:cursor-grabbing"
           >
             <GripVertical className="size-4" />
@@ -702,14 +716,14 @@ const SortableSpaceRow = ({
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium leading-tight">
-            {roomZone.name}
+            {entry.name}
           </p>
           <p className="text-[11px] capitalize leading-tight text-muted-foreground">
-            {roomZone.resourceType}
+            {entry.resourceType}
           </p>
         </div>
 
-        {hasPro ? (
+        {canCustomize ? (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -720,8 +734,8 @@ const SortableSpaceRow = ({
                   onClick={() => onUpdate({ visible: !preference.visible })}
                   aria-label={
                     preference.visible
-                      ? `Hide ${roomZone.name}`
-                      : `Show ${roomZone.name}`
+                      ? `Hide ${entry.name}`
+                      : `Show ${entry.name}`
                   }
                 >
                   {preference.visible ? (
@@ -748,8 +762,8 @@ const SortableSpaceRow = ({
             aria-pressed={isSelectedFree}
             aria-label={
               isSelectedFree
-                ? `${roomZone.name} shown in panel`
-                : `Show ${roomZone.name} in panel`
+                ? `${entry.name} shown in panel`
+                : `Show ${entry.name} in panel`
             }
           >
             {isSelectedFree ? (
@@ -761,10 +775,10 @@ const SortableSpaceRow = ({
         )}
       </div>
 
-      {hasPro && preference.visible && (
+      {!("icon" in entry) && canCustomize && preference.visible && (
         <div
           role="group"
-          aria-label={`Show right away in ${roomZone.name}`}
+          aria-label={`Show right away in ${entry.name}`}
           className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 pl-1"
         >
           <span className="text-[11px] text-muted-foreground">
@@ -816,9 +830,11 @@ export const TrayPanelScreen = () => {
   });
   const [isEditing, setIsEditing] = useState(false);
   const [trayIconStyle, setTrayIconStyle] = useState<TrayIconStyle>("logo");
-  const [config, setConfig] = useState<TrayPanelConfig>(() =>
-    loadTrayPanelConfig(),
-  );
+  const [layouts, setLayouts] = useState(() => ({
+    lights: loadTrayPanelConfig(),
+    display: loadTrayPanelConfig("display"),
+  }));
+  const config = layouts.lights;
   // Opened or closed by hand; each open starts from the saved defaults.
   const [scenesOverrides, setScenesOverrides] = useState<
     ReadonlyMap<string, boolean>
@@ -838,8 +854,8 @@ export const TrayPanelScreen = () => {
   const [instantTabs, setInstantTabs] = useState(false);
   const tab = hasScreenTab ? chosenTab : "lights";
   const tabPosition = TRAY_TABS.findIndex(({ id }) => id === tab);
-  // Customizing edits the Lights list, whichever tab was showing.
-  const shownTab = isEditing ? "lights" : tab;
+
+  const canCustomize = tab === "display" || hasPro;
   // The panel sits on the taskbar, so a height change moves its header.
   // While open it never shrinks on a tab switch, and grows smoothly.
   const asideRef = useRef<HTMLElement>(null);
@@ -987,10 +1003,10 @@ export const TrayPanelScreen = () => {
   const updateConfig = (
     updater: (prev: TrayPanelConfig) => TrayPanelConfig,
   ) => {
-    setConfig((prev) => {
-      const next = updater(prev);
-      saveTrayPanelConfig(next);
-      return next;
+    setLayouts((prev) => {
+      const next = updater(prev[tab]);
+      saveTrayPanelConfig(next, tab);
+      return { ...prev, [tab]: next };
     });
   };
 
@@ -1001,7 +1017,10 @@ export const TrayPanelScreen = () => {
   const orderedSpaces = useMemo(
     () =>
       resolveOrderedSpaces(
-        roomZones,
+        [
+          ...roomZones.filter((space) => space.resourceType === "room"),
+          ...roomZones.filter((space) => space.resourceType === "zone"),
+        ],
         hasPro ? config : EMPTY_TRAY_PANEL_CONFIG,
       ),
     [roomZones, config, hasPro],
@@ -1062,11 +1081,25 @@ export const TrayPanelScreen = () => {
     [lights],
   );
 
+  const canEdit = isEditing || tab === "display" || roomZones.length > 0;
+  const sections = resolveOrderedSpaces(
+    SCREEN_SECTIONS.filter(
+      (item) => item.id === "comfort" || display.status?.scheduled,
+    ),
+    layouts.display,
+  );
+  const visibleSections = sections.filter(
+    ({ id }) => getSpacePreference(layouts.display, id).visible,
+  );
+  const entries = tab === "display" ? sections : orderedSpaces;
+  const visibleCount =
+    tab === "display" ? visibleSections.length : visibleSpaces.length;
+  const canReorder = tab === "lights" ? hasPro : entries.length > 1;
   const handleDragEnd = (event: DragEndEvent) => {
-    if (!hasPro) return;
+    if (!canCustomize) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const currentIds = orderedSpaces.map((s) => s.id);
+    const currentIds = entries.map((s) => s.id);
     const oldIndex = currentIds.indexOf(String(active.id));
     const newIndex = currentIds.indexOf(String(over.id));
     if (oldIndex < 0 || newIndex < 0) return;
@@ -1082,7 +1115,7 @@ export const TrayPanelScreen = () => {
     spaceId: string,
     patch: Partial<TraySpacePreference>,
   ) => {
-    if (!hasPro) return;
+    if (!canCustomize) return;
     const withoutSpace = (prev: ReadonlyMap<string, boolean>) => {
       const next = new Map(prev);
       next.delete(spaceId);
@@ -1102,6 +1135,92 @@ export const TrayPanelScreen = () => {
     }));
   };
 
+  const editor = (
+    <>
+      {!canCustomize && (
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2.5 px-3 py-2",
+            TRAY_CARD_CLASS,
+          )}
+        >
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Free shows 1 space. Mote Pro unlocks all spaces, reordering, and
+            display options.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="default"
+            onClick={openProUpgrade}
+            className="h-7 shrink-0 gap-1 px-2 text-xs"
+          >
+            <Sparkles className="size-3" />
+            <span>Pro</span>
+          </Button>
+        </div>
+      )}
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          {tab === "display" ? "Sections" : "Spaces"} ({visibleCount}/
+          {entries.length})
+        </span>
+        {canCustomize && (
+          <button
+            type="button"
+            onClick={() => updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <RotateCcw className="size-3" />
+            <span>Reset</span>
+          </button>
+        )}
+      </div>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={leadingEdgeCollision}
+        modifiers={[keepInList]}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={entries.map((s) => s.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="flex flex-col gap-2">
+            {entries.map((space) => (
+              <SortableSpaceRow
+                key={space.id}
+                entry={space}
+                hasScenes={(scenesByGroupId.get(space.id)?.length ?? 0) > 0}
+                hasLights={"lightCount" in space && space.lightCount > 0}
+                canCustomize={canCustomize}
+                canReorder={canReorder}
+                isSelectedFree={space.id === activeFreeSpaceId}
+                preference={getSpacePreference(layouts[tab], space.id)}
+                onUpdate={(patch) => updateSpacePref(space.id, patch)}
+                onSelectFree={() => selectFreeSpace(space.id)}
+              />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+    </>
+  );
+  const emptyLayout = (target: TrayTab) => (
+    <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+      <span>
+        All {target === "display" ? "sections" : "spaces"} are hidden.
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        onClick={() => setEditing(true)}
+      >
+        Customize panel
+      </Button>
+    </div>
+  );
   const renderSpaceList = (items: HueRoomZone[]) =>
     items.map((roomZone) => {
       const members = roomZone.lightIds
@@ -1319,7 +1438,7 @@ export const TrayPanelScreen = () => {
                       </h1>
                       <p className="truncate text-[11px] leading-tight text-muted-foreground">
                         {isEditing
-                          ? hasPro
+                          ? canCustomize
                             ? "Click icon · drag to reorder"
                             : "Click icon · choose 1 space"
                           : !bridgeConnected && hasLoaded
@@ -1341,7 +1460,7 @@ export const TrayPanelScreen = () => {
 
             {/* Keyed by opening, like the tab bar, so customizing leaves no fade behind. */}
             <div key={openCount} className="flex shrink-0 items-center gap-1.5">
-              {roomZones.length > 0 && (
+              {canEdit && (
                 <Tooltip>
                   <TooltipTrigger
                     render={
@@ -1376,7 +1495,7 @@ export const TrayPanelScreen = () => {
                     isEditing && "pointer-events-none opacity-0",
                   )}
                 >
-                  {roomZones.length > 0 && (
+                  {canEdit && (
                     <span
                       aria-hidden="true"
                       className="mx-1 h-4 w-px bg-foreground/12"
@@ -1476,17 +1595,24 @@ export const TrayPanelScreen = () => {
               {hasScreenTab && (
                 <TrayTabPane
                   instant={instantTabs}
-                  offset={shownTab === "display" ? 0 : 1}
+                  offset={tab === "display" ? 0 : 1}
                 >
-                  <TrayDisplayComfort
-                    display={display}
-                    active={isVisible && shownTab === "display"}
-                  />
+                  {isEditing && tab === "display" ? (
+                    editor
+                  ) : visibleSections.length === 0 ? (
+                    emptyLayout("display")
+                  ) : (
+                    <TrayDisplayComfort
+                      sections={visibleSections.map(({ id }) => id)}
+                      display={display}
+                      active={isVisible && tab === "display"}
+                    />
+                  )}
                 </TrayTabPane>
               )}
               <TrayTabPane
                 instant={instantTabs}
-                offset={shownTab === "lights" ? 0 : -1}
+                offset={tab === "lights" ? 0 : -1}
               >
                 {isLoading && !hasLoaded ? (
                   <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
@@ -1510,92 +1636,10 @@ export const TrayPanelScreen = () => {
                       Open Mote
                     </Button>
                   </div>
-                ) : isEditing ? (
-                  <>
-                    {!hasPro && (
-                      <div
-                        className={cn(
-                          "flex items-center justify-between gap-2.5 px-3 py-2",
-                          TRAY_CARD_CLASS,
-                        )}
-                      >
-                        <p className="text-[11px] leading-snug text-muted-foreground">
-                          Free shows 1 space. Mote Pro unlocks all spaces,
-                          reordering, and display options.
-                        </p>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="default"
-                          onClick={openProUpgrade}
-                          className="h-7 shrink-0 gap-1 px-2 text-xs"
-                        >
-                          <Sparkles className="size-3" />
-                          <span>Pro</span>
-                        </Button>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Spaces ({visibleSpaces.length}/{orderedSpaces.length})
-                      </span>
-                      {hasPro && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateConfig(() => EMPTY_TRAY_PANEL_CONFIG)
-                          }
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          <RotateCcw className="size-3" />
-                          <span>Reset</span>
-                        </button>
-                      )}
-                    </div>
-                    <DndContext
-                      sensors={sensors}
-                      collisionDetection={leadingEdgeCollision}
-                      modifiers={[keepInList]}
-                      onDragEnd={handleDragEnd}
-                    >
-                      <SortableContext
-                        items={orderedSpaces.map((s) => s.id)}
-                        strategy={verticalListSortingStrategy}
-                      >
-                        <div className="flex flex-col gap-2">
-                          {orderedSpaces.map((space) => (
-                            <SortableSpaceRow
-                              key={space.id}
-                              roomZone={space}
-                              hasScenes={
-                                (scenesByGroupId.get(space.id)?.length ?? 0) > 0
-                              }
-                              hasLights={space.lightCount > 0}
-                              hasPro={hasPro}
-                              isSelectedFree={space.id === activeFreeSpaceId}
-                              preference={getSpacePreference(config, space.id)}
-                              onUpdate={(patch) =>
-                                updateSpacePref(space.id, patch)
-                              }
-                              onSelectFree={() => selectFreeSpace(space.id)}
-                            />
-                          ))}
-                        </div>
-                      </SortableContext>
-                    </DndContext>
-                  </>
+                ) : isEditing && tab === "lights" ? (
+                  editor
                 ) : visibleSpaces.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
-                    <span>All spaces are hidden.</span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setEditing(true)}
-                    >
-                      Customize panel
-                    </Button>
-                  </div>
+                  emptyLayout("lights")
                 ) : hasCustomOrder ? (
                   <section className="flex flex-col gap-2">
                     {renderSpaceList(visibleSpaces)}
