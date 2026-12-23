@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { displayAdjustments, shortcutLabel } from "@/features/shortcuts/model";
 import {
   readSavedShortcuts,
@@ -187,6 +192,10 @@ export function TrayDisplayComfort({
     status.scheduled &&
     !status.paused &&
     (status.control === "manual" || status.control === "offset");
+  const overrideLabel =
+    status.control === "manual"
+      ? "Your schedule is on hold"
+      : "Day and night are both changed";
 
   const comfort = (
     <div key="comfort" className="flex flex-col gap-2.5">
@@ -214,9 +223,32 @@ export function TrayDisplayComfort({
               Screen comfort
             </h2>
             <p className="truncate text-[11px] leading-tight text-muted-foreground">
-              {controlLabel(status)}
+              {isOverridden ? overrideLabel : controlLabel(status)}
             </p>
           </div>
+          {/* In the header, so shifting the schedule doesn't change the card's height. */}
+          {isOverridden && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label="Back to schedule"
+                    disabled={busy}
+                    onClick={() => {
+                      clearPending();
+                      void control({ kind: "resume" });
+                    }}
+                  >
+                    <RotateCcw className="size-3.5" />
+                  </Button>
+                }
+              />
+              <TooltipContent side="top">Back to schedule</TooltipContent>
+            </Tooltip>
+          )}
           <Button
             type="button"
             size="sm"
@@ -321,29 +353,6 @@ export function TrayDisplayComfort({
                 }
               />
             </div>
-
-            {isOverridden && (
-              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
-                <span className="text-[11px] text-muted-foreground">
-                  {status.control === "manual"
-                    ? "Your schedule is on hold"
-                    : "Day and night are both changed"}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    clearPending();
-                    void control({ kind: "resume" });
-                  }}
-                >
-                  <RotateCcw className="size-3" />
-                  Back to schedule
-                </Button>
-              </div>
-            )}
 
             {status.message && (
               <p className="text-[11px] leading-snug text-muted-foreground">

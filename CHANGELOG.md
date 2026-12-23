@@ -33,6 +33,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - The taskbar fly-in highlights only what a click would hit, its cards stand out in light mode, and lists, scenes and lights change at matching speeds. Switching tabs no longer makes the panel dip after it grows, and double-clicking the scenes button no longer starts a scene.
 - Dragging spaces in the fly-in's Customize list is smooth: a space slides into place when you drop it and can no longer be pulled out of the list.
 - The fly-in's screen shortcuts are now four larger buttons with icons in one row.
+- The fly-in's Screen tab stays still when you use a shortcut, move a slider or pause. Back to schedule is now a round button at the top of the Screen comfort card.
 - Turning a room or zone back on returns each light to its last brightness instead of 100%.
 - When a light, color or scene change fails, Mote says so and shows the real state of your lights once the bridge responds again.
 - When lights change outside Mote, such as from a switch or the Hue app, right after you changed them in Mote, Mote now shows the change. It could stay wrong for several minutes.

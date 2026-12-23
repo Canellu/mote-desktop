@@ -147,7 +147,7 @@ export function TrayDailyCycle({
       aria-label="Daylight and screen schedule"
       className="flex flex-col gap-2.5 border-t border-border/50 pt-2.5 tabular-nums [--cycle-brightness:oklch(0.36_0_0)] [--cycle-day-text:oklch(0.48_0.12_72)] [--cycle-day:oklch(0.66_0.15_74)] [--cycle-night:oklch(0.52_0.13_258)] [--cycle-temp:oklch(0.46_0.13_250)] dark:[--cycle-brightness:oklch(0.88_0_0)] dark:[--cycle-day-text:oklch(0.83_0.1_77)] dark:[--cycle-day:oklch(0.76_0.13_77)] dark:[--cycle-night:oklch(0.54_0.12_260)] dark:[--cycle-temp:oklch(0.82_0.09_248)]"
     >
-      <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
+      <div className="flex h-5 items-baseline justify-between gap-2 text-muted-foreground">
         <div className="flex items-baseline gap-1.5" aria-live="polite">
           {current ? (
             <>
