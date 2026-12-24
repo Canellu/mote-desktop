@@ -5,52 +5,34 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ## Unreleased
 
+## [0.14.0] - 2026-12-24
+
 ### Highlights
 
-- Hide or reorder sections on the Screen tab of the taskbar fly-in. Each tab remembers its own layout.
-- The four shortcut icons on the Screen tab now share a muted gray.
+- **Screen comfort.** Click the sun on Home to make your screen warmer or dimmer for free. You can pause Screen comfort from the taskbar icon menu.
+- **Screen schedules with Pro.** Set your own hours or follow sunrise and sunset. Preview the day on a chart, set keyboard shortcuts and choose screen settings for your automations.
+- **Individual lights on the taskbar.** Click a room or zone in the fly-in to switch or dim each light. Click the palette to see scenes.
+- **Separate layouts with Pro.** Choose which sliders, scenes and lights appear when you open the fly-in. When Screen comfort is on, the Screen tab lets you adjust warmth and brightness. Hide or reorder sections and reset either tab without changing the other.
 
-- **Taskbar icon styles and faster fly-in navigation.** In the taskbar fly-in's
-  Customize mode, click the header icon to switch Mote's taskbar icon between
-  the Mote logo, a monochrome system light bulb that follows your Windows
-  taskbar theme, or Lumi the mascot. Right-click any room or zone in the
-  fly-in and pick "Open in Mote" to jump straight to it, or double-click the
-  header to open Mote Desktop.
-- **Control each light from the taskbar fly-in.** Click a room or zone
-  to list its lights, then switch or dim them one by one. Scenes now open from
-  the palette button. With Pro, Customize now has one "Show right away"
-  row per space to pick what is open from the start: slider, scenes or lights.
-- **Screen comfort.** Make your screen warmer and dimmer from the sun button on
-  Home. Setting the level by hand is free. With Pro, Mote changes it for you at
-  set times or at sunrise and sunset, shows the day as a chart you can preview,
-  adds keyboard shortcuts and levels for your automations, and gives the
-  taskbar fly-in a Screen tab while it is on. The taskbar icon's menu can pause
-  it.
+### Improvements
+
+- **Pick a taskbar icon.** In Customize, click the icon at the top to choose the Mote logo, a light bulb that follows your taskbar theme, or Lumi.
+- **Open Mote faster.** Right-click a room or zone and choose Open in Mote to go straight to it. Double-click the fly-in header to open the app.
+- **Screen shortcuts.** Four larger buttons with muted gray icons now fit in one row. Back to schedule is at the top of the Screen comfort card.
+- **White and Color wheels.** Click an empty spot to move linked lights together. To move just one, select it first. You can also pull a light out of a stack on the White wheel.
+- The fly-in makes it easier to see what you’re hovering over, especially in light mode. Lists open more smoothly and rooms stay inside the list as you drag them.
+- Faded edges show where you can scroll. Feedback buttons stay in reach in small windows, and more labels fit at higher zoom.
 
 ### Fixes
 
-- Switching between light and dark now changes the whole window at once instead of piece by piece.
-- The taskbar fly-in highlights only what a click would hit, its cards stand out in light mode, and lists, scenes and lights change at matching speeds. Switching tabs no longer makes the panel dip after it grows, and double-clicking the scenes button no longer starts a scene.
-- Dragging spaces in the fly-in's Customize list is smooth: a space slides into place when you drop it and can no longer be pulled out of the list.
-- The fly-in's screen shortcuts are now four larger buttons with icons in one row.
-- The fly-in's Screen tab stays still when you use a shortcut, move a slider or pause. Back to schedule is now a round button at the top of the Screen comfort card.
-- Turning a room or zone back on returns each light to its last brightness instead of 100%.
-- When a light, color or scene change fails, Mote says so and shows the real state of your lights once the bridge responds again.
-- When lights change outside Mote, such as from a switch or the Hue app, right after you changed them in Mote, Mote now shows the change. It could stay wrong for several minutes.
-- The White wheel now works like the Color wheel: click an empty spot to move linked lights, tap a light and then a spot to move just that one, and open a stack to pull one light out. On both wheels, a light you tapped now moves instead of the linked ones.
-- Scroll shadows now show when there is more to see in Settings, setup wizards, widget controls, the taskbar panel, diagnostics and release notes.
-- Feedback buttons stay visible in small windows. Faded edges show when you can scroll for more. The Entertainment Areas heading, device search hint and Sync description fit at higher zoom.
-- Home now reports failed power changes and missing bridge data. Sync offers a retry when entertainment areas fail to load.
-- Fixed a crash when closing Mote Desktop while automations were active, so
-  lights are restored cleanly on exit.
-- The taskbar fly-in now sits above an auto-hidden Windows taskbar when it is
-  shown instead of overlapping it, stays put while open so controls do not
-  shift under the cursor when the taskbar slides away, and raises cleanly above
-  other always-on-top windows when opened.
-- The taskbar fly-in now updates immediately when you change Mote's light, dark,
-  or system theme instead of keeping the theme from startup.
-- Kept the gap between page content and the open inspector pane consistent
-  across window widths and interface densities.
+- Turning a room or zone back on restores each light’s previous brightness.
+- Changes from a wall switch or the Hue app now appear promptly, even right after you adjust a light in Mote.
+- If a command fails, Mote tells you and shows the actual light settings when the bridge responds. Home flags missing bridge data, and you can retry loading entertainment areas in Sync.
+- The fly-in stays put when you switch tabs, use screen controls or reveal an auto-hidden taskbar. It also opens above other always-on-top windows.
+- Double-clicking the palette button no longer starts a scene.
+- Light and dark themes now switch across the whole window at once. The fly-in follows your theme immediately.
+- The gap beside the inspector stays consistent as you resize the window or change interface density.
+- Fixed a crash when closing Mote with automations running so your lights are restored on exit.
 
 ## [0.13.0] - 2026-11-23
 
