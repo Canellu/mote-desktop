@@ -860,19 +860,20 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
     try {
       // Each resource degrades independently: a failure in any one (zones,
       // scenes, rooms, lights) leaves the others usable rather than blanking
-      // the whole Home. Rooms failing surfaces a banner but Home still renders.
+      // the whole Home. Rooms failing surfaces a banner but Home still renders,
+      // with the rooms and zones it last knew.
       const [rooms, zones, sceneResult] = await Promise.all([
         invoke<HueRoom[]>("get-hue-rooms").catch((roomsError) => {
           set({
             error: String(roomsError) || "Failed to load your Hue setup.",
           });
-          return [] as HueRoom[];
+          return null;
         }),
         invoke<HueZone[]>("get-hue-zones").catch(() => {
           set({ error: "Couldn’t load zones. Check your bridge connection." });
-          return [];
+          return null;
         }),
-        invoke<HueScene[]>("get-hue-scenes").catch(() => [] as HueScene[]),
+        invoke<HueScene[]>("get-hue-scenes").catch(() => null),
         get().loadLights(),
         get().loadHomeName(),
         // Best effort: without it the All lights page writes per light.
@@ -881,18 +882,23 @@ export const useHueResourcesStore = create<HueResourcesState>((set, get) => ({
           .catch(() => set({ homeGroupedLightId: null })),
         get().loadAccessoryServices(),
       ]);
-      const roomZones = [...rooms, ...zones].sort((a, b) =>
-        a.name.localeCompare(b.name),
-      );
-      set((state) => ({
-        roomZones,
-        scenes: sceneResult,
-        ...refreshLayoutState(
+      set((state) => {
+        const known = (type: HueRoomZone["resourceType"]) =>
+          state.roomZones.filter((space) => space.resourceType === type);
+        const roomZones = [
+          ...(rooms ?? known("room")),
+          ...(zones ?? known("zone")),
+        ].sort((a, b) => a.name.localeCompare(b.name));
+        return {
           roomZones,
-          state.storedLayout,
-          state.groupingMode,
-        ),
-      }));
+          scenes: sceneResult ?? state.scenes,
+          ...refreshLayoutState(
+            roomZones,
+            state.storedLayout,
+            state.groupingMode,
+          ),
+        };
+      });
     } catch (loadError) {
       // Reached only if loadLights rejects (it has no per-call fallback).
       set({ error: String(loadError) || "Failed to load your Hue setup." });

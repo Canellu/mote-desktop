@@ -168,7 +168,7 @@ export function TrayDisplayComfort({
   sections: ("comfort" | "shortcuts")[];
   active?: boolean;
 }) {
-  const { settings, status, busy, error, control, openNightLight } = display;
+  const { settings, status, busy, control, openNightLight } = display;
   const { draft, change, clear: clearPending } = useLiveProfile(control);
   const shortcutBindings = useDisplayShortcutBindings(active);
   const openOnDoubleClick = useOpenOnDoubleClick(openDisplaySettings);
@@ -362,11 +362,6 @@ export function TrayDisplayComfort({
           </div>
         )}
 
-        {error && (
-          <p role="alert" className="text-[11px] text-(--destructive-text)">
-            {error}
-          </p>
-        )}
       </section>
 
       {!status.scheduled && (

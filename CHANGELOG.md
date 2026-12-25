@@ -28,6 +28,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - Turning a room or zone back on restores each light’s previous brightness.
 - Changes from a wall switch or the Hue app now appear promptly, even right after you adjust a light in Mote.
 - If a command fails, Mote tells you and shows the actual light settings when the bridge responds. Home flags missing bridge data, and you can retry loading entertainment areas in Sync.
+- The fly-in tells you when a change didn’t go through. If your lights can’t load, you can try again from there, and rooms no longer disappear when a refresh fails.
 - The fly-in stays put when you switch tabs, use screen controls or reveal an auto-hidden taskbar. It also opens above other always-on-top windows.
 - Double-clicking the palette button no longer starts a scene.
 - Light and dark themes now switch across the whole window at once. The fly-in follows your theme immediately.

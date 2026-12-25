@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Toaster } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
@@ -99,6 +100,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
 import { QuickLightCard } from "./QuickLightCard";
 import { CardHeader, CardIcon, CardTitle } from "./TrayCardParts";
 import {
@@ -855,6 +857,17 @@ export const TrayPanelScreen = () => {
   const tab = hasScreenTab ? chosenTab : "lights";
   const tabPosition = TRAY_TABS.findIndex(({ id }) => id === tab);
 
+  // Shown as a toast: the card is taller than a short panel, so a message in it
+  // can sit below the fold.
+  const displayError = display.error;
+  useEffect(() => {
+    if (!displayError || !isVisible) return;
+    toast.error("Couldn’t change your screen.", {
+      id: "screen-comfort",
+      description: displayError,
+    });
+  }, [displayError, isVisible]);
+
   const canCustomize = tab === "display" || hasPro;
   // The panel sits on the taskbar, so a height change moves its header.
   // While open it never shrinks on a tab switch, and grows smoothly.
@@ -908,6 +921,7 @@ export const TrayPanelScreen = () => {
   const homeName = useHueResourcesStore((s) => s.homeName);
   const isLoading = useHueResourcesStore((s) => s.isLoading);
   const hasLoaded = useHueResourcesStore((s) => s.hasLoaded);
+  const loadError = useHueResourcesStore((s) => s.error);
   const bridgeConnected = useHueResourcesStore((s) => s.bridgeConnected);
   const hueEventRevision = useHueResourcesStore((s) => s.hueEventRevision);
   const loadAll = useHueResourcesStore((s) => s.loadAll);
@@ -955,6 +969,7 @@ export const TrayPanelScreen = () => {
       setLightsOverrides(new Map());
       setOpenCount((count) => count + 1);
       setLockedHeight(null);
+      toast.dismiss();
     };
     const unlistenPromise = listen<TrayPanelVisibilityPayload>(
       TRAY_PANEL_VISIBILITY_EVENT,
@@ -1008,6 +1023,13 @@ export const TrayPanelScreen = () => {
       saveTrayPanelConfig(next, tab);
       return { ...prev, [tab]: next };
     });
+  };
+
+  const [retrying, setRetrying] = useState(false);
+  const retryLoad = async () => {
+    setRetrying(true);
+    await loadAll();
+    setRetrying(false);
   };
 
   const openProUpgrade = () => {
@@ -1315,6 +1337,10 @@ export const TrayPanelScreen = () => {
       >
         <HueResourcesStoreEffects />
         <EntertainmentStoreEffects />
+        <Toaster
+          position={anchor.vertical === "top" ? "top-center" : "bottom-center"}
+          visibleToasts={1}
+        />
 
         <motion.aside
           initial={
@@ -1441,11 +1467,15 @@ export const TrayPanelScreen = () => {
                           ? canCustomize
                             ? "Click icon · drag to reorder"
                             : "Click icon · choose 1 space"
-                          : !bridgeConnected && hasLoaded
-                            ? "Bridge unreachable"
-                            : lights.length === 0 && hasLoaded
-                              ? "No lights found"
-                              : onLightCount > 0
+                          : !hasLoaded
+                            ? "Loading lights…"
+                            : !bridgeConnected
+                              ? "Bridge unreachable"
+                              : lights.length === 0
+                                ? loadError
+                                  ? "Lights not loaded"
+                                  : "No lights found"
+                                : onLightCount > 0
                                 ? `${onLightCount} of ${lights.length} lights on`
                                 : "All lights off"}
                       </p>
@@ -1619,10 +1649,40 @@ export const TrayPanelScreen = () => {
                     <Loader2 className="size-5 animate-spin" />
                     <span>Loading lights…</span>
                   </div>
-                ) : !bridgeConnected && roomZones.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
+                ) : (!bridgeConnected || loadError || retrying) &&
+                  roomZones.length === 0 ? (
+                  <div
+                    role="alert"
+                    className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center text-xs text-muted-foreground"
+                  >
                     <WifiOff className="size-5" />
-                    <span>Unable to reach Hue Bridge</span>
+                    <span className="text-sm font-medium text-foreground">
+                      Couldn’t load your lights
+                    </span>
+                    <span>
+                      Check that your Hue Bridge is plugged in and on the same
+                      network as this PC.
+                    </span>
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={retrying}
+                        onClick={() => void retryLoad()}
+                      >
+                        {retrying && <Loader2 className="animate-spin" />}
+                        {retrying ? "Trying…" : "Try again"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void invoke("open-main-from-tray-panel")}
+                      >
+                        Open Mote
+                      </Button>
+                    </div>
                   </div>
                 ) : roomZones.length === 0 ? (
                   <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground">
