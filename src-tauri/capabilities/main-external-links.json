@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-external-links",
-  "description": "Allow the main window to open Mote Desktop public pages and its support email",
+  "description": "Allow the main window to open Mote Desktop public pages, its support email, and its Store review page",
   "windows": ["main"],
   "permissions": [
     {
@@ -11,7 +11,8 @@
         { "url": "https://motedesktop.com/terms" },
         { "url": "https://motedesktop.com/support" },
         { "url": "https://motedesktop.com/releases" },
-        { "url": "mailto:support@motedesktop.com*" }
+        { "url": "mailto:support@motedesktop.com*" },
+        { "url": "ms-windows-store://review/?ProductId=9P910JMMP9SZ" }
       ]
     }
   ]

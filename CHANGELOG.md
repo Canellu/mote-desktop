@@ -5,6 +5,10 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ## Unreleased
 
+### Improvements
+
+- Mote asks once for a Microsoft Store rating after you have used it for a week. You can also rate it any time from Settings, under Help and legal.
+
 ## [0.14.0] - 2026-12-24
 
 ### Highlights

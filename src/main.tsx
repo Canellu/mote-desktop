@@ -6,6 +6,7 @@ import { Toaster } from "./components/ui/sonner";
 import { EntitlementProvider } from "./context/EntitlementContext";
 import { ProUpgradeProvider } from "./features/pro/ProUpgradeProvider";
 import { TrialNotices } from "./features/pro/TrialNotices";
+import { RatingRequest } from "./features/rating/RatingRequest";
 import { StoreUpdateProvider } from "./features/updates/StoreUpdateContext";
 import { WhatsNew } from "./features/whats-new/WhatsNew";
 import { HueProvider } from "./context/HueContext";
@@ -89,6 +90,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                   <App />
                   <TrialNotices />
                   <WhatsNew />
+                  <RatingRequest />
                   <Toaster />
                 </HueProvider>
               </ProUpgradeProvider>

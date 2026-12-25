@@ -11,7 +11,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FeedbackDialog } from "@/features/feedback/FeedbackDialog";
+import { openStoreReview } from "@/features/rating/openStoreReview";
 import { StoreUpdateRow } from "@/features/updates/StoreUpdateRow";
+import { useStoreUpdate } from "@/features/updates/useStoreUpdate";
 import { openWhatsNew } from "@/features/whats-new/store";
 import {
   SettingsRow,
@@ -50,6 +52,7 @@ export const AboutSupportTab = () => {
   const [copied, setCopied] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const copyResetRef = useRef<number | null>(null);
+  const { status } = useStoreUpdate();
 
   useEffect(() => {
     void getVersion()
@@ -142,6 +145,21 @@ export const AboutSupportTab = () => {
             </Button>
           </FeedbackDialog>
         </SettingsRow>
+        {status.supported && (
+          <SettingsRow
+            title="Rate Mote"
+            description="Leave a rating or review in the Microsoft Store. It helps other people find Mote."
+          >
+            <Button
+              variant="outline"
+              className="bg-background shadow-none hover:bg-background/75"
+              onClick={openStoreReview}
+            >
+              Rate Mote
+              <ExternalLink data-icon="inline-end" />
+            </Button>
+          </SettingsRow>
+        )}
         <SettingsRow
           title="Support"
           description="Setup help, troubleshooting, known requirements, and contact instructions."
