@@ -160,7 +160,7 @@ def main() -> None:
     FINAL.mkdir(parents=True, exist_ok=True)
     # The variant is the upload position, so neighbouring screenshots alternate
     # the backdrop's direction.
-    render_standard(
+    render_whole(
         "01-control-dashboard.png",
         "01-dashboard.png",
         "FREE CORE CONTROLS",
@@ -184,10 +184,10 @@ def main() -> None:
         "Preview Hue scene palettes live,\nthen save the one you want.",
         2,
     )
-    render_standard(
+    render_whole(
         "04-pc-sync.png",
         "03-pc-sync-controls.png",
-        "MOTE PRO  ·  PC SYNC",
+        "FREE  ·  PC SYNC",
         "Light that follows\nthe moment.",
         "Sync your lights with video, games,\nand music playing on your PC.",
         3,
@@ -216,6 +216,22 @@ def main() -> None:
         "Your Sync Box,\nat your desk.",
         "Switch sources, sync styles, and\nintensity for a Hue Play HDMI Sync Box.",
         7,
+    )
+    render_whole(
+        "09-taskbar-lights.png",
+        "11-taskbar-lights.png",
+        "TASKBAR CONTROLS",
+        "One click from\nthe taskbar.",
+        "Dim a room, set a scene, or adjust\na single lamp without opening the app.\nShown with Mote Pro.",
+        1,
+    )
+    render_whole(
+        "10-screen-comfort.png",
+        "12-taskbar-screen.png",
+        "MOTE PRO  ·  SCREEN COMFORT",
+        "A warmer screen\nat night.",
+        "Let your screen turn warmer and dimmer\non a schedule, right beside your lights.",
+        2,
     )
 
 
