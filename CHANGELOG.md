@@ -32,7 +32,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 - Double-clicking the palette button no longer starts a scene.
 - Light and dark themes now switch across the whole window at once. The fly-in follows your theme immediately.
 - The gap beside the inspector stays consistent as you resize the window or change interface density.
-- Fixed a crash when closing Mote with automations running so your lights are restored on exit.
+- Fixed a crash when closing Mote with automations running so your lights are restored on exit. Shutting down Windows or updating Mote no longer skips that step.
 
 ## [0.13.0] - 2026-11-23
 

@@ -307,26 +307,34 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
-                // First, so the screen is back to normal even if the rest stalls.
-                if let Some(display) = app_handle.try_state::<services::display_comfort::Service>()
-                {
-                    display.shutdown();
-                }
-                // Bounded best-effort cleanup: stop a live PC sync stream,
-                // release the entertainment area, and restore the lights.
-                if let Some(engine) =
-                    app_handle.try_state::<services::entertainment::engine::HostSyncEngine>()
-                {
-                    engine.shutdown_blocking(services::entertainment::engine::EXIT_CLEANUP_TIMEOUT);
-                }
-                if let Some(automations) =
-                    app_handle.try_state::<services::automations::runtime::AutomationRuntime>()
-                {
-                    automations.shutdown_blocking(
-                        app_handle,
-                        services::automations::runtime::EXIT_CLEANUP_TIMEOUT,
-                    );
-                }
+                clean_up_before_exit(app_handle);
             }
         });
+}
+
+/// Puts the screen and the lights back. Quitting and the end of a Windows
+/// session can both get here, in either order, so only the first call counts.
+fn clean_up_before_exit(app_handle: &tauri::AppHandle) {
+    static CLEANED_UP: std::sync::Once = std::sync::Once::new();
+    CLEANED_UP.call_once(|| {
+        // First, so the screen is back to normal even if the rest stalls.
+        if let Some(display) = app_handle.try_state::<services::display_comfort::Service>() {
+            display.shutdown();
+        }
+        // Bounded best-effort cleanup: stop a live PC sync stream,
+        // release the entertainment area, and restore the lights.
+        if let Some(engine) =
+            app_handle.try_state::<services::entertainment::engine::HostSyncEngine>()
+        {
+            engine.shutdown_blocking(services::entertainment::engine::EXIT_CLEANUP_TIMEOUT);
+        }
+        if let Some(automations) =
+            app_handle.try_state::<services::automations::runtime::AutomationRuntime>()
+        {
+            automations.shutdown_blocking(
+                app_handle,
+                services::automations::runtime::EXIT_CLEANUP_TIMEOUT,
+            );
+        }
+    });
 }
