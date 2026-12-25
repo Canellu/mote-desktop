@@ -1,6 +1,6 @@
 # Plan index
 
-Last reviewed: **2026-12-01**.
+Last reviewed: **2026-12-25**.
 
 The product name is **Mote Desktop**, the publisher display name is **Anton
 Vo**, the permanent application identifier is `com.motedesktop.mote`, and
@@ -12,7 +12,7 @@ fallback shortlist is recorded in the Microsoft Store release plan.
 
 | Plan                                                                                                  | Status                                        | Owns                                                                                                 |
 | ----------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [Microsoft Store release](./microsoft-store-release-plan.md)                                          | 0.13.1 live (Submission 29)                   | Windows launch identity, packaging, signing, validation, listing, certification, and operations      |
+| [Microsoft Store release](./microsoft-store-release-plan.md)                                          | 0.14.0 live (Submission 30)                   | Windows launch identity, packaging, signing, validation, listing, certification, and operations      |
 | [Sync Box](./sync-box-plan.md)                                                                        | Complete                                      | Existing single-Sync-Box implementation record                                                       |
 | [PC Sync](./pc-sync-plan.md)                                                                          | Complete for Windows launch                   | Screen/audio capture and entertainment streaming                                                     |
 | [Multi-bridge dashboard and PC Sync](./multi-bridge-experience-plan.md)                               | Future                                        | Combined bridge views, cross-bridge control, and PC Sync behavior across bridge switches             |
