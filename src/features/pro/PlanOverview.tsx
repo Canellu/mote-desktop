@@ -32,6 +32,12 @@ const COMPARISON: { name: string; free: PlanValue; pro: PlanValue }[] = [
     free: "One space",
     pro: "All spaces & layout",
   },
+  {
+    name: "Screen warmth and brightness",
+    free: "Manual",
+    pro: "Manual or scheduled",
+  },
+  { name: "Screen tab and screen shortcuts", free: false, pro: true },
   { name: "Mascot styles", free: "Cartoon", pro: "All five" },
   {
     name: "Mascot, pill, or bubble; fold and auto-collapse options",

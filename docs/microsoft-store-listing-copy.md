@@ -57,6 +57,14 @@ first Hue Bridge. When the trial ends, everything you set up stays saved, and a
 one-time Microsoft Store purchase keeps Mote Pro working. No account or payment
 details are needed to start the trial.
 
+Click the sun on Home to adjust screen warmth and brightness for free.
+With Mote Pro, schedule changes by time or follow sunrise and sunset.
+Preview the day on a chart or use keyboard shortcuts to make adjustments.
+
+Click Mote's icon next to the Windows clock to control a room or zone.
+Switch or dim individual lights and pick a scene. With Pro, add all your rooms
+and zones and customize the Lights and Screen tabs separately.
+
 The Free tier includes one desktop widget holding one room, zone, or light.
 Fold it into an animated moth, a named pill, or a round bubble, then click to
 open it again. Cartoon is the free default mascot; Mote Pro adds Low poly,
@@ -100,7 +108,8 @@ releases.
 - Choose light, dark, or system appearance and configure tray and startup
   behavior.
 - Slide open a taskbar quick-control panel from a pinned tray icon to control
-  one room or zone with brightness and scenes, plus an All lights toggle.
+  one room or zone, its individual lights and scenes, plus an All lights toggle.
+- Adjust screen warmth and brightness by hand or pause Screen comfort.
 - Keep Hue credentials in the Windows credential store and preferences on your
   device.
 
@@ -121,8 +130,10 @@ releases.
   separately, and let pinned controls float without a background until you
   hover the top edge.
 - Show all rooms and zones in the taskbar quick-control panel, drag to reorder
-  spaces, hide ones you don't need, and customize per-space brightness sliders
-  and scene display modes.
+  spaces, hide ones you don't need, and choose which sliders, scenes and lights
+  appear right away.
+- Schedule screen changes by time or sunrise and sunset. Preview your day,
+  set levels for automations and customize the Screen tab on the taskbar.
 - Reorder cards and persist a custom home-dashboard layout.
 - Save and switch among multiple Hue Bridges, with one active bridge at a time.
 
