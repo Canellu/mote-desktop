@@ -14,6 +14,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ### Fixes
 
+- Messages such as "Couldn't open the Microsoft Store" now appear in the bottom right corner, instead of mostly hidden below the window.
 - The website link in Settings and the link to compare plans now open.
 
 ## [0.14.0] - 2026-12-24
