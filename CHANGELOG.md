@@ -5,8 +5,11 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ## Unreleased
 
+## [0.14.1] - 2026-12-26
+
 ### Improvements
 
+- Mote is now called Mote Desktop for Hue in the Microsoft Store. The app itself is still Mote Desktop.
 - After a week of use, Lumi drops by to ask for a Microsoft Store rating. If you skip it, Mote asks once more a month later, then stops. You can also rate it any time from Settings, under Help and legal.
 
 ### Fixes

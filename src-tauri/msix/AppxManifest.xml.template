@@ -14,7 +14,9 @@
     Version="{{VERSION}}"
     ProcessorArchitecture="{{ARCHITECTURE}}" />
   <Properties>
-    <DisplayName>Mote Desktop</DisplayName>
+    <!-- The reserved Store name. Start and the taskbar use the shorter
+      VisualElements name below. -->
+    <DisplayName>Mote Desktop for Hue</DisplayName>
     <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
     <Description>Desktop control for Philips Hue</Description>
     <Logo>Assets\StoreLogo.png</Logo>

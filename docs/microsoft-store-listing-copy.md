@@ -37,7 +37,7 @@ version, so it shipped as 0.4.1.
 
 ## Product name
 
-Mote Desktop
+Mote Desktop for Hue (from 0.14.1; Mote Desktop before that)
 
 ## Short description
 

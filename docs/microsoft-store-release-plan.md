@@ -94,7 +94,9 @@ legal documents until these decisions are complete.
 ### Naming decision record
 
 - Brand: **Mote**.
-- Reserved Store/product title: **Mote Desktop**.
+- Reserved Store/product titles: **Mote Desktop**, and **Mote Desktop for Hue**
+  (reserved 2026-12-25, the Store name from 0.14.1). Installed, the app stays
+  **Mote Desktop**.
 - Primary domain: `motedesktop.com` (purchased through Domeneshop and live, with
   its email service active).
 - Mascot name: **Lumi**.
