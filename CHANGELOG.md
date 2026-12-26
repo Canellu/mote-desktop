@@ -7,7 +7,7 @@ publication rules are defined in [docs/releasing.md](docs/releasing.md).
 
 ### Improvements
 
-- Mote asks once for a Microsoft Store rating after you have used it for a week. You can also rate it any time from Settings, under Help and legal.
+- After a week of use, Lumi drops by to ask for a Microsoft Store rating. If you skip it, Mote asks once more a month later, then stops. You can also rate it any time from Settings, under Help and legal.
 
 ### Fixes
 

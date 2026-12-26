@@ -6,6 +6,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_AGE_DAYS = 7;
 /** On how many separate days Mote has been opened before it asks. */
 const MIN_DAYS_USED = 3;
+const MAX_ASKS = 2;
+/** How long it waits before asking the second and last time. */
+const ASK_AGAIN_DAYS = 30;
 
 export const STORE_REVIEW_URL =
   "ms-windows-store://review/?ProductId=9P910JMMP9SZ";
@@ -14,13 +17,15 @@ export interface RatingRecord {
   daysUsed: number;
   /** Local calendar day last counted, so a day counts once. */
   lastDay: string | null;
-  asked: boolean;
+  asks: number;
+  lastAskedAt: number | null;
 }
 
 export const NEW_RATING_RECORD: RatingRecord = {
   daysUsed: 0,
   lastDay: null,
-  asked: false,
+  asks: 0,
+  lastAskedAt: null,
 };
 
 export function countDay(record: RatingRecord, now: Date): RatingRecord {
@@ -28,6 +33,18 @@ export function countDay(record: RatingRecord, now: Date): RatingRecord {
   if (record.lastDay === today) return record;
   return { ...record, daysUsed: record.daysUsed + 1, lastDay: today };
 }
+
+export const recordAsk = (record: RatingRecord, now: number): RatingRecord => ({
+  ...record,
+  asks: record.asks + 1,
+  lastAskedAt: now,
+});
+
+/** Somebody who went to rate Mote is not asked again. */
+export const stopAsking = (record: RatingRecord): RatingRecord => ({
+  ...record,
+  asks: MAX_ASKS,
+});
 
 interface RatingMoment {
   record: RatingRecord;
@@ -43,7 +60,12 @@ export function isRatingDue({
   pairedAt,
   trialDaysLeft,
 }: RatingMoment): boolean {
-  if (record.asked || pairedAt === null) return false;
+  if (record.asks >= MAX_ASKS || pairedAt === null) return false;
+  if (
+    record.lastAskedAt !== null &&
+    now - record.lastAskedAt < ASK_AGAIN_DAYS * DAY_MS
+  )
+    return false;
   // The end of the trial has its own reminders; one request at a time.
   if (
     trialDaysLeft !== null &&
@@ -73,7 +95,11 @@ export function readRatingRecord(): RatingRecord | null {
         "lastDay" in saved && typeof saved.lastDay === "string"
           ? saved.lastDay
           : null,
-      asked: "asked" in saved && saved.asked === true,
+      asks: "asks" in saved && typeof saved.asks === "number" ? saved.asks : 0,
+      lastAskedAt:
+        "lastAskedAt" in saved && typeof saved.lastAskedAt === "number"
+          ? saved.lastAskedAt
+          : null,
     };
   } catch {
     return null;

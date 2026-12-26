@@ -5,11 +5,12 @@ import { useWhatsNewStore } from "@/features/whats-new/store";
 import { useHueResourcesStore } from "@/stores/HueResourcesStore";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { openStoreReview } from "./openStoreReview";
+import { RatingNote } from "./RatingNote";
 import {
   countDay,
   isRatingDue,
   readRatingRecord,
+  recordAsk,
   saveRatingRecord,
 } from "./rating";
 
@@ -17,8 +18,8 @@ import {
 const ASK_DELAY_MS = 60_000;
 
 /**
- * Asks for a Microsoft Store rating once, ever, after a week of use. Renders
- * nothing. It asks everybody alike: Store ratings may not be steered by first
+ * Asks for a Microsoft Store rating after a week of use, and once more a month
+ * later unless they went to rate it. Renders nothing. It asks everybody alike: Store ratings may not be steered by first
  * asking who is happy.
  */
 export const RatingRequest: React.FC = () => {
@@ -50,20 +51,15 @@ export const RatingRequest: React.FC = () => {
       // Something already has their attention; the next focus tries again.
       if (document.querySelector('[role="dialog"], [role="alertdialog"]'))
         return;
-      if (!saveRatingRecord({ ...record, asked: true })) return;
-      toast.message("Could you rate Mote?", {
-        description:
-          "I make Mote on my own, and a rating helps other people find it.",
-        action: { label: "Rate Mote", onClick: openStoreReview },
-        cancel: { label: "No thanks", onClick: () => {} },
+      if (!saveRatingRecord(recordAsk(record, Date.now()))) return;
+      toast.custom((id) => <RatingNote onClose={() => toast.dismiss(id)} />, {
         duration: 30_000,
       });
     };
 
     const onFocus = () => {
       const record = readRatingRecord();
-      if (record && !record.asked)
-        saveRatingRecord(countDay(record, new Date()));
+      if (record) saveRatingRecord(countDay(record, new Date()));
       window.clearTimeout(timer);
       if (canAsk) timer = window.setTimeout(ask, ASK_DELAY_MS);
     };

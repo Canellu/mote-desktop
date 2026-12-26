@@ -3,6 +3,8 @@ import {
   countDay,
   isRatingDue,
   NEW_RATING_RECORD,
+  recordAsk,
+  stopAsking,
 } from "../src/features/rating/rating";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -24,10 +26,27 @@ describe("rating request", () => {
     ).toBe(false);
   });
 
-  test("never asks twice, or before a bridge was paired", () => {
+  test("asks once more after 30 days, then never again", () => {
+    const once = recordAsk(regular, NOW);
+    const later = NOW + 30 * DAY;
+    expect(isRatingDue({ ...moment, record: once, now: later - 1 })).toBe(
+      false,
+    );
+    expect(isRatingDue({ ...moment, record: once, now: later })).toBe(true);
+    const twice = recordAsk(once, later);
     expect(
-      isRatingDue({ ...moment, record: { ...regular, asked: true } }),
+      isRatingDue({ ...moment, record: twice, now: later + 365 * DAY }),
     ).toBe(false);
+  });
+
+  test("never asks somebody who went to rate it", () => {
+    const rated = stopAsking(recordAsk(regular, NOW));
+    expect(
+      isRatingDue({ ...moment, record: rated, now: NOW + 365 * DAY }),
+    ).toBe(false);
+  });
+
+  test("waits until a bridge was paired", () => {
     expect(isRatingDue({ ...moment, pairedAt: null })).toBe(false);
   });
 
