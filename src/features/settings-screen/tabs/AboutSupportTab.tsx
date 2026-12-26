@@ -11,7 +11,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FeedbackDialog } from "@/features/feedback/FeedbackDialog";
-import { openStoreReview } from "@/features/rating/openStoreReview";
+import { rateMote } from "@/features/rating/rateMote";
 import { StoreUpdateRow } from "@/features/updates/StoreUpdateRow";
 import { useStoreUpdate } from "@/features/updates/useStoreUpdate";
 import { openWhatsNew } from "@/features/whats-new/store";
@@ -153,10 +153,9 @@ export const AboutSupportTab = () => {
             <Button
               variant="outline"
               className="bg-background shadow-none hover:bg-background/75"
-              onClick={openStoreReview}
+              onClick={() => void rateMote()}
             >
               Rate Mote
-              <ExternalLink data-icon="inline-end" />
             </Button>
           </SettingsRow>
         )}

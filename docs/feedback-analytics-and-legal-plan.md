@@ -276,7 +276,8 @@ diagnostics** in Settings.
 
 ## Microsoft Store
 
-Add a separate **Rate the app in Microsoft Store** action using:
+**Rate Mote** opens Microsoft's rating window over the app
+(`RequestRateAndReviewAppAsync`). If that fails, it opens the Store page:
 
 ```text
 ms-windows-store://review/?ProductId=<STORE_PRODUCT_ID>

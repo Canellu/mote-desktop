@@ -337,6 +337,90 @@ fn map_purchase_result(
     })
 }
 
+/// How Microsoft's rating window closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoreRatingOutcome {
+    Rated,
+    Canceled,
+}
+
+/// Opens Microsoft's own rating window over Mote. An error means it could not
+/// open or save, and the interface then opens the Store's review page instead.
+#[tauri::command(rename = "request-store-rating")]
+pub async fn request_store_rating(app: tauri::AppHandle) -> Result<StoreRatingOutcome, String> {
+    let outcome = request_store_rating_for_platform(app).await;
+    crate::services::diagnostics::record(
+        "store_rating",
+        match outcome {
+            Ok(StoreRatingOutcome::Rated) => "rated",
+            Ok(StoreRatingOutcome::Canceled) => "canceled",
+            Err(_) => "failed",
+        },
+    )
+    .save();
+    outcome
+}
+
+#[cfg(target_os = "windows")]
+async fn request_store_rating_for_platform(
+    app: tauri::AppHandle,
+) -> Result<StoreRatingOutcome, String> {
+    use windows::Services::Store::StoreContext;
+
+    if !inspect_package().available {
+        return Err("Mote was not installed from the Microsoft Store.".to_string());
+    }
+
+    // Started on the window's thread and awaited off it, like the purchase.
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let app_for_window = app.clone();
+    app.run_on_main_thread(move || {
+        let operation = (|| {
+            let context = StoreContext::GetDefault()
+                .map_err(|error| purchase_api_error("create the rating context", error))?;
+            initialize_with_main_window(&context, &app_for_window)?;
+            context
+                .RequestRateAndReviewAppAsync()
+                .map_err(|error| purchase_api_error("open the rating window", error))
+        })();
+        let _ = sender.send(operation);
+    })
+    .map_err(|error| format!("Microsoft Store could not open the rating window: {error}"))?;
+
+    let operation = receiver
+        .await
+        .map_err(|_| "Mote closed before the rating window could open.".to_string())??;
+    let status = operation
+        .await
+        .and_then(|result| result.Status())
+        .map_err(|error| purchase_api_error("complete the rating", error))?;
+    map_rating_status(status)
+}
+
+#[cfg(target_os = "windows")]
+fn map_rating_status(
+    status: windows::Services::Store::StoreRateAndReviewStatus,
+) -> Result<StoreRatingOutcome, String> {
+    use windows::Services::Store::StoreRateAndReviewStatus;
+
+    match status {
+        StoreRateAndReviewStatus::Succeeded => Ok(StoreRatingOutcome::Rated),
+        StoreRateAndReviewStatus::CanceledByUser => Ok(StoreRatingOutcome::Canceled),
+        _ => Err(format!(
+            "Microsoft Store could not save the rating (status {}).",
+            status.0
+        )),
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+async fn request_store_rating_for_platform(
+    _app: tauri::AppHandle,
+) -> Result<StoreRatingOutcome, String> {
+    Err("Microsoft Store ratings are only available on Windows.".to_string())
+}
+
 /// Parents Microsoft's Store UI to the main Mote window.
 ///
 /// A desktop app has to initialise the exact `StoreContext` it calls a UI
@@ -1172,6 +1256,23 @@ fn format_hresult(code: windows::core::HRESULT) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn rating_failures_are_not_mistaken_for_an_answer() {
+        use windows::Services::Store::StoreRateAndReviewStatus as Status;
+
+        assert_eq!(
+            map_rating_status(Status::Succeeded),
+            Ok(StoreRatingOutcome::Rated)
+        );
+        assert_eq!(
+            map_rating_status(Status::CanceledByUser),
+            Ok(StoreRatingOutcome::Canceled)
+        );
+        assert!(map_rating_status(Status::NetworkError).is_err());
+        assert!(map_rating_status(Status::Error).is_err());
+    }
 
     #[cfg(target_os = "windows")]
     #[test]

@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { MascotSprite } from "@/features/widget-screen/MascotSprite";
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
-import { openStoreReview } from "./openStoreReview";
+import { rateMote } from "./rateMote";
 
 /** A short note from the developer, with Lumi glowing on top of it. */
 export const RatingNote = ({ onClose }: { onClose: () => void }) => {
@@ -11,7 +11,7 @@ export const RatingNote = ({ onClose }: { onClose: () => void }) => {
   const [landed, setLanded] = useState(false);
 
   const rate = () => {
-    void openStoreReview();
+    void rateMote();
     onClose();
   };
 

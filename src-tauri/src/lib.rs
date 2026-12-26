@@ -144,6 +144,7 @@ pub fn run() {
             commands::store_commerce::check_store_update,
             commands::store_commerce::download_store_update,
             commands::store_commerce::install_store_update,
+            commands::store_commerce::request_store_rating,
             commands::entitlements::get_entitlements,
             commands::entitlements::set_debug_entitlements,
             commands::entitlements::set_debug_trial,
