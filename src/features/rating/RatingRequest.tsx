@@ -54,6 +54,8 @@ export const RatingRequest: React.FC = () => {
       if (!saveRatingRecord(recordAsk(record, Date.now()))) return;
       toast.custom((id) => <RatingNote onClose={() => toast.dismiss(id)} />, {
         duration: 30_000,
+        // Narrower than Sonner's own toasts, so keep it in the corner.
+        style: { right: 0 },
       });
     };
 
